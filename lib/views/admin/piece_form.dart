@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../utils/image_picker_dialog.dart';
 import '../../models/piece_theatre.dart';
 import '../../services/database_service.dart';
 import '../../services/storage_service.dart';
@@ -41,18 +42,25 @@ class _PieceFormState extends State<PieceForm> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(source: ImageSource.gallery);
-    
-    if (image != null) {
+  Future<void> _selectImage() async {
+    final result = await ImagePickerDialog.show(context);
+    if (result == null) return;
+
+    if (result is XFile) {
       setState(() => _isLoading = true);
       final storage = context.read<StorageService>();
-      final url = await storage.uploadImage(image, 'pieces');
+      final url = await storage.uploadImage(result, 'pieces');
       if (mounted) {
         setState(() {
           _imageUrl = url;
           _isLoading = false;
+        });
+      }
+    } else if (result == "url") {
+      final url = await UrlInputDialog.show(context, initialValue: _imageUrl);
+      if (url != null && url.isNotEmpty) {
+        setState(() {
+          _imageUrl = url;
         });
       }
     }
@@ -104,7 +112,7 @@ class _PieceFormState extends State<PieceForm> {
           child: Column(
             children: [
               GestureDetector(
-                onTap: _pickImage,
+                onTap: _selectImage,
                 child: Container(
                   height: 200,
                   width: double.infinity,

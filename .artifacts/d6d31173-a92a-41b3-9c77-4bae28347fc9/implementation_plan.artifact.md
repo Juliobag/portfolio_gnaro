@@ -1,27 +1,27 @@
-# Fix Firestore Permission Denied for Migration
+# Ajout de l'option de lien cloud pour les images
 
-The goal is to resolve the `[cloud_firestore/permission-denied]` error encountered during the data migration process. This error occurs because the current Firestore security rules do not allow the application to write data to the collections.
+L'objectif est de permettre aux administrateurs de fournir un lien direct (URL) vers une image hébergée sur le cloud au lieu de devoir obligatoirement télécharger un fichier depuis leur appareil.
 
-## User Review Required
+## Changements proposés
 
-> [!IMPORTANT]
-> The proposed security rules will allow **any authenticated user** to write to the portfolio collections. In a production environment, you should restrict this to specific admin UIDs.
+### [Utils]
 
-## Proposed Changes
+#### [NEW] [image_picker_dialog.dart](file:///E:/iclones/portfolio_gnaro/lib/utils/image_picker_dialog.dart)
+Création d'un utilitaire UI pour afficher un dialogue de sélection :
+- Option "Galerie" (Upload)
+- Option "Lien Cloud" (URL)
 
-### Firebase Configuration
+### [Views]
 
-#### [NEW] [firestore.rules](file:///E:/iclones/portfolio_gnaro/firestore.rules)
-Create a new file to define security rules that allow public reading and authenticated writing.
+#### [MODIFY] [home_page.dart](file:///E:/iclones/portfolio_gnaro/lib/views/home_page.dart)
+Mise à jour de `_changeAuthorImage` pour utiliser le nouveau dialogue. Si l'utilisateur choisit un lien, mettre à jour directement la base de données sans passer par Firebase Storage.
 
-#### [MODIFY] [firebase.json](file:///E:/iclones/portfolio_gnaro/firebase.json)
-Update `firebase.json` to include the `firestore` configuration pointing to the new rules file.
+#### [MODIFY] [piece_form.dart](file:///E:/iclones/portfolio_gnaro/lib/views/admin/piece_form.dart)
+Mise à jour de `_pickImage` (renommé éventuellement en `_selectImage`) pour proposer le choix entre upload et lien URL.
 
-## Verification Plan
+## Plan de vérification
 
-### Manual Verification
-1. Deploy the new rules using the Firebase CLI: `firebase deploy --only firestore:rules`.
-2. Restart the application.
-3. Log in to the application (if you haven't already).
-4. Click on "MIGRER LES DONNÉES INITIALES (Admin)" in the Login view.
-5. Verify in the logs that the migration completes successfully.
+### Tests manuels
+- Tester le changement de l'image de l'auteur en fournissant une URL directe.
+- Tester l'ajout/modification d'une pièce de théâtre en fournissant une URL d'image.
+- Vérifier que l'option d'upload (galerie) fonctionne toujours correctement.

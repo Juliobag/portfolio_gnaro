@@ -68,6 +68,31 @@ class DatabaseService {
     });
   }
 
+  Future<void> updatePiece(String cycleId, PieceTheatre piece) async {
+    if (_db == null) return;
+    DocumentReference cycleRef = _db!.collection('cycles').doc(cycleId);
+    DocumentSnapshot doc = await cycleRef.get();
+    if (doc.exists) {
+      List<dynamic> pieces = List.from(doc.get('pieces'));
+      int index = pieces.indexWhere((p) => p['id'] == piece.id);
+      if (index != -1) {
+        pieces[index] = piece.toMap();
+        await cycleRef.update({'pieces': pieces});
+      }
+    }
+  }
+
+  Future<void> deletePiece(String cycleId, String pieceId) async {
+    if (_db == null) return;
+    DocumentReference cycleRef = _db!.collection('cycles').doc(cycleId);
+    DocumentSnapshot doc = await cycleRef.get();
+    if (doc.exists) {
+      List<dynamic> pieces = List.from(doc.get('pieces'));
+      pieces.removeWhere((p) => p['id'] == pieceId);
+      await cycleRef.update({'pieces': pieces});
+    }
+  }
+
   Future<void> updatePiecesOrder(String cycleId, List<PieceTheatre> pieces) async {
     if (_db == null) return;
     await _db!.collection('cycles').doc(cycleId).update({

@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/portfolio_content.dart';
 import '../models/piece_theatre.dart';
+import '../models/cycle.dart';
+import 'package:image_picker/image_picker.dart';
 import '../utils/image_helper.dart';
+import '../utils/image_picker_dialog.dart';
 import '../services/auth_service.dart';
 import '../services/storage_service.dart';
 import '../services/database_service.dart';
@@ -41,43 +45,22 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     final user = context.read<User?>();
     if (user == null) return; // Only admin
 
-    final image = await ImageHelper.pickImageFromGallery();
-    if (image != null) {
+    final result = await ImagePickerDialog.show(context);
+    if (result == null) return;
+
+    String? url;
+
+    if (result is XFile) {
       setState(() => _isAuthorImageUploading = true);
-      
       final storage = context.read<StorageService>();
-      final db = context.read<DatabaseService>();
-      
       try {
-        final url = await storage.uploadImage(image, 'author').timeout(
+        url = await storage.uploadImage(result, 'author').timeout(
           const Duration(seconds: 30),
           onTimeout: () {
             debugPrint("Author image upload timeout");
             return null;
           },
         );
-        
-        if (mounted) {
-          setState(() => _isAuthorImageUploading = false);
-        }
-
-        if (url != null) {
-          await db.updateGlobalContent({'authorImageUrl': url});
-          setState(() {
-            _authorImageOverride = url;
-          });
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Image de profil mise à jour !")),
-            );
-          }
-        } else {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Échec du téléchargement (vérifiez la console Firebase).")),
-            );
-          }
-        }
       } catch (e) {
         debugPrint("Exception during author upload flow: $e");
         if (mounted) {
@@ -86,6 +69,39 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             SnackBar(content: Text("Erreur : $e")),
           );
         }
+        return;
+      }
+      if (mounted) {
+        setState(() => _isAuthorImageUploading = false);
+      }
+    } else if (result == "url") {
+      url = await UrlInputDialog.show(context, initialValue: _authorImageOverride);
+    }
+
+    if (url != null && url.isNotEmpty) {
+      final db = context.read<DatabaseService>();
+      try {
+        await db.updateGlobalContent({'authorImageUrl': url});
+        setState(() {
+          _authorImageOverride = url;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Image de profil mise à jour !")),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Erreur DB : $e")),
+          );
+        }
+      }
+    } else if (result is XFile) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Échec du téléchargement.")),
+        );
       }
     }
   }
@@ -126,11 +142,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     final theme = Theme.of(context);
     final user = context.watch<User?>();
     final isAdmin = user != null;
-
-    final patchImages = PortfolioContent.cycles
-        .expand((c) => c.pieces.map((p) => (piece: p, cycleId: c.id)))
-        .take(6)
-        .toList();
+    final db = context.read<DatabaseService>();
 
     return Scaffold(
       appBar: isAdmin 
@@ -143,217 +155,224 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
             ],
           )
         : null,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              theme.colorScheme.surface,
-              const Color(0xFF050B16), // Bleu nuit encore plus profond
-            ],
-          ),
-        ),
-        child: FadeTransition(
-          opacity: _fadeIn,
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                const SizedBox(height: 60),
-                // Artistic Patch Section
-                SizedBox(
-                  height: 400,
-                  width: double.infinity,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Author Image in the center
-                      GestureDetector(
-                        onLongPress: () {
-                          if (!isAdmin) {
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginView()));
-                          }
-                        },
-                        onTap: () {
-                          final imageUrl = _authorImageOverride ?? PortfolioContent.authorImageUrl;
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FullScreenImagePage(
-                                imageUrl: imageUrl,
-                                tag: 'author_photo',
-                              ),
-                            ),
-                          );
-                        },
-                        child: Stack(
-                          children: [
-                            Hero(
-                              tag: 'author_photo',
-                              child: Container(
-                                width: 150,
-                                height: 150,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: theme.colorScheme.secondary, width: 2),
-                                  image: DecorationImage(
-                                    image: _authorImageOverride != null
-                                        ? NetworkImage(_authorImageOverride!)
-                                        : const NetworkImage(PortfolioContent.authorImageUrl),
-                                    fit: BoxFit.cover,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.1),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 10),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: db.getGlobalContent(),
+        builder: (context, globalSnapshot) {
+          final globalData = globalSnapshot.data?.data() as Map<String, dynamic>?;
+          final authorImageUrl = globalData?['authorImageUrl'] ?? PortfolioContent.authorImageUrl;
+          final authorName = globalData?['authorName'] ?? PortfolioContent.authorName;
+          final vision = globalData?['vision'] ?? PortfolioContent.vision;
+
+          return Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  theme.colorScheme.surface,
+                  const Color(0xFF050B16),
+                ],
+              ),
+            ),
+            child: FadeTransition(
+              opacity: _fadeIn,
+              child: SingleChildScrollView(
+                child: StreamBuilder<List<Cycle>>(
+                  stream: db.getCycles(),
+                  builder: (context, cyclesSnapshot) {
+                    final cycles = cyclesSnapshot.data ?? [];
+                    final patchImages = (cycles.isEmpty ? PortfolioContent.cycles : cycles)
+                        .expand((c) => c.pieces.map((p) => (piece: p, cycleId: c.id)))
+                        .take(6)
+                        .toList();
+
+                    return Column(
+                      children: [
+                        const SizedBox(height: 60),
+                        // Artistic Patch Section
+                        SizedBox(
+                          height: 400,
+                          width: double.infinity,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              // Author Image in the center
+                              GestureDetector(
+                                onLongPress: () {
+                                  if (!isAdmin) {
+                                    Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginView()));
+                                  }
+                                },
+                                onTap: () {
+                                  final imageUrl = _authorImageOverride ?? authorImageUrl;
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => FullScreenImagePage(
+                                        imageUrl: imageUrl,
+                                        tag: 'author_photo',
+                                      ),
                                     ),
+                                  );
+                                },
+                                child: Stack(
+                                  children: [
+                                    Hero(
+                                      tag: 'author_photo',
+                                      child: Container(
+                                        width: 150,
+                                        height: 150,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: theme.colorScheme.secondary, width: 2),
+                                          image: DecorationImage(
+                                            image: NetworkImage(_authorImageOverride ?? authorImageUrl),
+                                            fit: BoxFit.cover,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.1),
+                                              blurRadius: 20,
+                                              offset: const Offset(0, 10),
+                                            ),
+                                          ],
+                                        ),
+                                        child: _isAuthorImageUploading
+                                            ? const Center(child: CircularProgressIndicator())
+                                            : null,
+                                      ),
+                                    ),
+                                    if (isAdmin)
+                                      Positioned(
+                                        bottom: 0,
+                                        right: 0,
+                                        child: GestureDetector(
+                                          onTap: _changeAuthorImage,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.secondary,
+                                              shape: BoxShape.circle,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black.withOpacity(0.4),
+                                                  blurRadius: 10,
+                                                  offset: const Offset(0, 4),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Icon(Icons.edit, size: 22, color: theme.colorScheme.primary),
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
-                                child: _isAuthorImageUploading
-                                    ? const Center(child: CircularProgressIndicator())
-                                    : null,
                               ),
-                            ),
-                            if (isAdmin)
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: GestureDetector(
-                                  onTap: _changeAuthorImage,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.secondary,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.4),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(Icons.edit, size: 22, color: theme.colorScheme.primary),
+                              // Piece images in a circle
+                              ...List.generate(patchImages.length, (index) {
+                                final double angle = (index * 2 * math.pi) / patchImages.length;
+                                const double radius = 135.0;
+                                final double x = radius * math.cos(angle);
+                                final double y = radius * math.sin(angle);
+
+                                return Transform.translate(
+                                  offset: Offset(x, y),
+                                  child: _ArtisticCircleImage(
+                                    piece: patchImages[index].piece,
+                                    cycleId: patchImages[index].cycleId,
+                                    size: 75,
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40.0),
+                          child: Column(
+                            children: [
+                              GestureDetector(
+                                onLongPress: () {
+                                  if (isAdmin) {
+                                    _editGlobalField(context, "authorName", authorName);
+                                  }
+                                },
+                                child: Text(
+                                  authorName.toUpperCase(),
+                                  style: theme.textTheme.displayLarge?.copyWith(
+                                    letterSpacing: 10,
+                                    fontWeight: FontWeight.w300,
+                                    fontSize: 24,
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      // Piece images in a circle
-                      ...List.generate(patchImages.length, (index) {
-                        final double angle = (index * 2 * math.pi) / patchImages.length;
-                        const double radius = 135.0;
-                        final double x = radius * math.cos(angle);
-                        final double y = radius * math.sin(angle);
-
-                        return Transform.translate(
-                          offset: Offset(x, y),
-                          child: _ArtisticCircleImage(
-                            piece: patchImages[index].piece,
-                            cycleId: patchImages[index].cycleId,
-                            size: 75,
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 40.0),
-                  child: Column(
-                    children: [
-                      StreamBuilder(
-                        stream: context.read<DatabaseService>().getGlobalContent(),
-                        builder: (context, snapshot) {
-                          final name = (snapshot.data?.data() as Map<String, dynamic>?)?['authorName'] ?? PortfolioContent.authorName;
-                          return GestureDetector(
-                            onLongPress: () {
-                              if (isAdmin) {
-                                _editGlobalField(context, "authorName", name);
-                              }
-                            },
-                            child: Text(
-                              name.toUpperCase(),
-                              style: theme.textTheme.displayLarge?.copyWith(
-                                letterSpacing: 10,
-                                fontWeight: FontWeight.w300,
-                                fontSize: 24,
+                              const SizedBox(height: 8),
+                              Container(
+                                height: 1,
+                                width: 60,
+                                color: theme.colorScheme.secondary.withOpacity(0.5),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 1,
-                        width: 60,
-                        color: theme.colorScheme.secondary.withOpacity(0.5),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        "DRAMATURGE / AUTRICE",
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          letterSpacing: 3,
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 600),
-                        child: StreamBuilder(
-                          stream: context.read<DatabaseService>().getGlobalContent(),
-                          builder: (context, snapshot) {
-                            final vision = (snapshot.data?.data() as Map<String, dynamic>?)?['vision'] ?? PortfolioContent.vision;
-                            return GestureDetector(
-                              onLongPress: () {
-                                if (isAdmin) {
-                                  _editGlobalField(context, "vision", vision);
-                                }
-                              },
-                              child: Text(
-                                "\"${vision.split('.').first}.\"",
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontStyle: FontStyle.italic,
-                                  color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
-                                  height: 1.6,
+                              const SizedBox(height: 8),
+                              Text(
+                                "DRAMATURGE / AUTRICE",
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  letterSpacing: 3,
                                 ),
                               ),
-                            );
-                          },
+                              const SizedBox(height: 40),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 600),
+                                child: GestureDetector(
+                                  onLongPress: () {
+                                    if (isAdmin) {
+                                      _editGlobalField(context, "vision", vision);
+                                    }
+                                  },
+                                  child: Text(
+                                    "\"${vision.split('.').first}.\"",
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      fontStyle: FontStyle.italic,
+                                      color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 50),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  _NavButton(
+                                    label: "BIOGRAPHIE",
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const BioView()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 30),
+                                  _NavButton(
+                                    label: "RÉPERTOIRE",
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const RepertoireView()),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 40),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 50),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _NavButton(
-                            label: "BIOGRAPHIE",
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const BioView()),
-                            ),
-                          ),
-                          const SizedBox(width: 30),
-                          _NavButton(
-                            label: "RÉPERTOIRE",
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const RepertoireView()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 40),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -466,6 +485,9 @@ class FullScreenImagePage extends StatelessWidget {
                   fit: BoxFit.contain,
                   width: double.infinity,
                   height: double.infinity,
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Icon(Icons.broken_image, color: Colors.white54, size: 100),
+                  ),
                 ),
               ),
             ),

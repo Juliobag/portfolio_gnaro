@@ -163,6 +163,10 @@ class RepertoireView extends StatelessWidget {
                                           ? Image.network(
                                               piece.imageUrl!,
                                               fit: BoxFit.cover,
+                                              errorBuilder: (context, error, stackTrace) => Container(
+                                                color: theme.colorScheme.primary.withOpacity(0.05),
+                                                child: const Icon(Icons.image_not_supported_outlined, color: Colors.white10),
+                                              ),
                                             )
                                           : Container(color: theme.colorScheme.primary.withOpacity(0.05)),
                                     ),
