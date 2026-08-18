@@ -1,89 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/piece_theatre.dart';
-import '../utils/image_helper.dart';
-import '../services/storage_service.dart';
 import '../services/database_service.dart';
+import '../services/auth_service.dart';
+import 'admin/piece_form.dart';
 
-class PieceDetailView extends StatefulWidget {
+class PieceDetailView extends StatelessWidget {
   final PieceTheatre piece;
-  final String? cycleId; // Needed to update in Firestore
+  final String? cycleId;
 
   const PieceDetailView({super.key, required this.piece, this.cycleId});
 
   @override
-  State<PieceDetailView> createState() => _PieceDetailViewState();
-}
-
-class _PieceDetailViewState extends State<PieceDetailView> {
-  String? _remoteImageUrl;
-  bool _isUploading = false;
-
-  Future<void> _changeImage() async {
-    final user = context.read<User?>();
-    if (user == null) return;
-
-    final image = await ImageHelper.pickImageFromGallery();
-    if (image != null) {
-      setState(() => _isUploading = true);
-      
-      final storage = context.read<StorageService>();
-      final db = context.read<DatabaseService>();
-
-      try {
-        // Ajout d'un timeout de 30 secondes pour éviter le blocage infini
-        final url = await storage.uploadImage(image, 'pieces').timeout(
-          const Duration(seconds: 30),
-          onTimeout: () {
-            debugPrint("Upload timeout reached");
-            return null;
-          },
-        );
-        
-        if (mounted) {
-          setState(() => _isUploading = false);
-        }
-
-        if (url != null) {
-          setState(() {
-            _remoteImageUrl = url;
-          });
-
-          if (widget.cycleId != null) {
-            final updatedPiece = widget.piece.copyWith(imageUrl: url);
-            await db.updatePiece(widget.cycleId!, updatedPiece);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Image mise à jour avec succès !")),
-              );
-            }
-          }
-        } else {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Échec du téléchargement (vérifiez votre connexion ou les règles Firebase).")),
-            );
-          }
-        }
-      } catch (e) {
-        debugPrint("Exception during upload flow: $e");
-        if (mounted) {
-          setState(() => _isUploading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Erreur inattendue : $e")),
-          );
-        }
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final user = context.watch<User?>();
-    final isAdmin = user != null;
-    final piece = widget.piece;
+    final auth = context.read<AuthService>();
+    final db = context.read<DatabaseService>();
+    final isAdmin = auth.isAdmin;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -94,29 +27,24 @@ class _PieceDetailViewState extends State<PieceDetailView> {
             pinned: true,
             backgroundColor: theme.colorScheme.primary,
             actions: [
-              if (isAdmin)
+              if (isAdmin && cycleId != null) ...[
                 IconButton(
-                  icon: const Icon(Icons.photo_camera),
-                  onPressed: _changeImage,
-                  tooltip: "Changer l'image",
+                  icon: const Icon(Icons.edit),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycleId!, piece: piece)),
+                  ),
                 ),
+                IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.redAccent),
+                  onPressed: () => _confirmDelete(context, db),
+                ),
+              ],
             ],
             flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _remoteImageUrl != null
-                      ? Image.network(_remoteImageUrl!, fit: BoxFit.cover)
-                      : piece.imageUrl != null
-                          ? Image.network(piece.imageUrl!, fit: BoxFit.cover)
-                          : Container(color: theme.colorScheme.primary.withOpacity(0.1)),
-                  if (_isUploading)
-                    Container(
-                      color: Colors.black45,
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
-                ],
-              ),
+              background: piece.imageUrl != null
+                  ? Image.network(piece.imageUrl!, fit: BoxFit.cover)
+                  : Container(color: theme.colorScheme.primary.withOpacity(0.1)),
             ),
             iconTheme: IconThemeData(color: theme.colorScheme.secondary),
           ),
@@ -201,6 +129,29 @@ class _PieceDetailViewState extends State<PieceDetailView> {
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, DatabaseService db) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Supprimer la pièce ?"),
+        content: Text("Voulez-vous vraiment supprimer la pièce '${piece.title}' ?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () async {
+              await db.deletePiece(cycleId!, piece.id);
+              if (context.mounted) {
+                Navigator.pop(context); // Close dialog
+                Navigator.pop(context); // Back to repertoire
+              }
+            },
+            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),

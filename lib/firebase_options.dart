@@ -53,11 +53,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBrLeyp91zxr2wVGs2mpNpaWz-SBvRZzyc',
-    appId: '1:322856323088:web:a136e0df48035be2882295',
-    messagingSenderId: '322856323088',
-    projectId: 'gnaro-essoham',
-    authDomain: 'gnaro-essoham.firebaseapp.com',
-    storageBucket: 'gnaro-essoham.firebasestorage.app',
+    apiKey: 'AIzaSyBSRdK63adLvrsIG07_hEK73Kol-x-zRlQ',
+    appId: '1:626403883877:web:aa71fdd4091348915dff8c',
+    messagingSenderId: '626403883877',
+    projectId: 'gnaro-portfolio-essoham',
+    authDomain: 'gnaro-portfolio-essoham.firebaseapp.com',
+    storageBucket: 'gnaro-portfolio-essoham.firebasestorage.app',
   );
 }

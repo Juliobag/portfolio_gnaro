@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "gnaro-essoham"
-  }
+    "default": "gnaro-portfolio-essoham"
+  },
+  "targets": {},
+  "etags": {}
 }

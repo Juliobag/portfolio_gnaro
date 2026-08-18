@@ -44,8 +44,14 @@ class StorageService {
       } else {
         uploadTask = ref.putFile(File(file.path), metadata);
       }
-      
-      // Sur le Web, on attend souvent directement le résultat du future
+      // Écouter les événements de progression (utile pour le debug)
+      uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
+        double progress = 100.0 * (snapshot.bytesTransferred / snapshot.totalBytes);
+        debugPrint("Progression: ${progress.toStringAsFixed(2)}% (${snapshot.bytesTransferred}/${snapshot.totalBytes})");
+      }, onError: (e) {
+        debugPrint("❌ Erreur pendant l'écoute du flux d'upload: $e");
+      });
+
       final TaskSnapshot snapshot = await uploadTask;
       debugPrint("Upload terminé, récupération de l'URL...");
       

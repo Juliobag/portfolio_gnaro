@@ -96,6 +96,31 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
+  Future<void> _editGlobalField(BuildContext context, String field, String currentValue) async {
+    final controller = TextEditingController(text: currentValue);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Modifier $field"),
+        content: TextField(
+          controller: controller,
+          maxLines: 5,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () async {
+              await context.read<DatabaseService>().updateGlobalContent({field: controller.text});
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text("ENREGISTRER"),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -233,13 +258,26 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                   padding: const EdgeInsets.symmetric(horizontal: 40.0),
                   child: Column(
                     children: [
-                      Text(
-                        PortfolioContent.authorName.toUpperCase(),
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          letterSpacing: 10,
-                          fontWeight: FontWeight.w300,
-                          fontSize: 24,
-                        ),
+                      StreamBuilder(
+                        stream: context.read<DatabaseService>().getGlobalContent(),
+                        builder: (context, snapshot) {
+                          final name = (snapshot.data?.data() as Map<String, dynamic>?)?['authorName'] ?? PortfolioContent.authorName;
+                          return GestureDetector(
+                            onLongPress: () {
+                              if (isAdmin) {
+                                _editGlobalField(context, "authorName", name);
+                              }
+                            },
+                            child: Text(
+                              name.toUpperCase(),
+                              style: theme.textTheme.displayLarge?.copyWith(
+                                letterSpacing: 10,
+                                fontWeight: FontWeight.w300,
+                                fontSize: 24,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 8),
                       Container(
@@ -257,14 +295,27 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                       const SizedBox(height: 40),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 600),
-                        child: Text(
-                          "\"${PortfolioContent.vision.split('.').first}.\"",
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
-                            height: 1.6,
-                          ),
+                        child: StreamBuilder(
+                          stream: context.read<DatabaseService>().getGlobalContent(),
+                          builder: (context, snapshot) {
+                            final vision = (snapshot.data?.data() as Map<String, dynamic>?)?['vision'] ?? PortfolioContent.vision;
+                            return GestureDetector(
+                              onLongPress: () {
+                                if (isAdmin) {
+                                  _editGlobalField(context, "vision", vision);
+                                }
+                              },
+                              child: Text(
+                                "\"${vision.split('.').first}.\"",
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
+                                  height: 1.6,
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(height: 50),
