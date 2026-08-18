@@ -222,12 +222,19 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
                                 child: GestureDetector(
                                   onTap: _changeAuthorImage,
                                   child: Container(
-                                    padding: const EdgeInsets.all(4),
+                                    padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
                                       color: theme.colorScheme.secondary,
                                       shape: BoxShape.circle,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.4),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
                                     ),
-                                    child: Icon(Icons.edit, size: 20, color: theme.colorScheme.primary),
+                                    child: Icon(Icons.edit, size: 22, color: theme.colorScheme.primary),
                                   ),
                                 ),
                               ),

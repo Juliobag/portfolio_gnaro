@@ -5,12 +5,14 @@ class Cycle {
   final String title;
   final String description;
   final List<PieceTheatre> pieces;
+  final int order;
 
   const Cycle({
     required this.id,
     required this.title,
     required this.description,
     required this.pieces,
+    this.order = 0,
   });
 
   Cycle copyWith({
@@ -18,12 +20,14 @@ class Cycle {
     String? title,
     String? description,
     List<PieceTheatre>? pieces,
+    int? order,
   }) {
     return Cycle(
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,
       pieces: pieces ?? this.pieces,
+      order: order ?? this.order,
     );
   }
 
@@ -33,6 +37,7 @@ class Cycle {
       'title': title,
       'description': description,
       'pieces': pieces.map((x) => x.toMap()).toList(),
+      'order': order,
     };
   }
 
@@ -43,6 +48,7 @@ class Cycle {
       description: map['description'] ?? '',
       pieces: List<PieceTheatre>.from(
           map['pieces']?.map((x) => PieceTheatre.fromMap(x)) ?? const []),
+      order: map['order'] ?? 0,
     );
   }
 }

@@ -17,10 +17,13 @@ class AppTheme {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final bool isDark = brightness == Brightness.dark;
-    final Color currentPrimary = isDark ? const Color(0xFF050B16) : primaryColor;
-    final Color currentBackground = isDark ? const Color(0xFF0A192F) : backgroundColor;
-    final Color currentSurface = isDark ? const Color(0xFF112240) : Colors.white;
-    final Color currentText = isDark ? const Color(0xFFCCD6F6) : textColor;
+    
+    // Couleurs raffinées
+    final Color currentPrimary = isDark ? const Color(0xFF020617) : primaryColor; // Slate 950
+    final Color currentBackground = isDark ? const Color(0xFF020617) : backgroundColor;
+    final Color currentSurface = isDark ? const Color(0xFF0F172A) : Colors.white; // Slate 900
+    final Color currentText = isDark ? const Color(0xFFF8FAFC) : textColor; // Slate 50
+    final Color currentSecondaryText = isDark ? const Color(0xFF94A3B8) : secondaryTextColor; // Slate 400
 
     return ThemeData(
       useMaterial3: true,
@@ -33,6 +36,9 @@ class AppTheme {
         surface: currentBackground,
         onSurface: currentText,
       ),
+      iconTheme: IconThemeData(
+        color: isDark ? accentColor.withOpacity(0.9) : primaryColor,
+      ),
       textTheme: TextTheme(
         displayLarge: TextStyle(
           fontFamily: 'Serif',
@@ -43,9 +49,10 @@ class AppTheme {
         ),
         displayMedium: TextStyle(
           fontFamily: 'Serif',
-          fontSize: 26,
-          fontWeight: FontWeight.w400,
-          color: isDark ? Colors.white : primaryColor,
+          fontSize: 24,
+          fontWeight: FontWeight.w500,
+          color: isDark ? const Color(0xFFF1F5F9) : primaryColor,
+          letterSpacing: 1.2,
         ),
         bodyLarge: TextStyle(
           fontFamily: 'Serif',
@@ -56,11 +63,11 @@ class AppTheme {
         bodyMedium: TextStyle(
           fontSize: 16,
           height: 1.6,
-          color: currentText,
+          color: currentText.withOpacity(0.9),
         ),
         bodySmall: TextStyle(
           fontSize: 14,
-          color: isDark ? const Color(0xFF8892B0) : secondaryTextColor,
+          color: currentSecondaryText,
         ),
         labelLarge: const TextStyle(
           fontSize: 12,

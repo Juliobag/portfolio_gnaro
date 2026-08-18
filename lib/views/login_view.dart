@@ -2,8 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
-import '../services/database_service.dart';
-import '../utils/migration_helper.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -97,19 +95,6 @@ class _LoginViewState extends State<LoginView> {
                         onPressed: _login,
                         child: const Text("SE CONNECTER"),
                       ),
-                const SizedBox(height: 50),
-                TextButton(
-                  onPressed: () async {
-                    final db = context.read<DatabaseService>();
-                    await MigrationHelper.migrateToFirestore(db);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Migration terminée. Consultez les logs.")),
-                      );
-                    }
-                  },
-                  child: const Text("MIGRER LES DONNÉES INITIALES (Admin)", style: TextStyle(fontSize: 10, color: Colors.grey)),
-                ),
               ],
             ),
           ),

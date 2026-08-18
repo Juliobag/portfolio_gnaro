@@ -3,12 +3,14 @@ class Formation {
   final String date;
   final String title;
   final String trainer;
+  final int order;
 
   const Formation({
     required this.id,
     required this.date,
     required this.title,
     required this.trainer,
+    this.order = 0,
   });
 
   Formation copyWith({
@@ -16,12 +18,14 @@ class Formation {
     String? date,
     String? title,
     String? trainer,
+    int? order,
   }) {
     return Formation(
       id: id ?? this.id,
       date: date ?? this.date,
       title: title ?? this.title,
       trainer: trainer ?? this.trainer,
+      order: order ?? this.order,
     );
   }
 
@@ -31,6 +35,7 @@ class Formation {
       'date': date,
       'title': title,
       'trainer': trainer,
+      'order': order,
     };
   }
 
@@ -40,6 +45,7 @@ class Formation {
       date: map['date'] ?? '',
       title: map['title'] ?? '',
       trainer: map['trainer'] ?? '',
+      order: map['order'] ?? 0,
     );
   }
 }

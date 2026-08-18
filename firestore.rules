@@ -2,11 +2,36 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ⚠️ ATTENTION : Accès public temporaire pour la migration
-    // À REVERROUILLER APRÈS LA MIGRATION (remettre request.auth != null)
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
 
-    match /{document=**} {
-      allow read, write: if true;
+    // Settings / Global Content
+    match /settings/portfolio {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Portfolio collections (Awards, Cycles, Experiences, Formations)
+    match /awards/{document=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /cycles/{document=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /experiences/{document=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /formations/{document=**} {
+      allow read: if true;
+      allow write: if isAuthenticated();
     }
   }
 }

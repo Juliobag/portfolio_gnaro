@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/cycle.dart';
@@ -6,6 +7,8 @@ import '../services/auth_service.dart';
 import 'piece_detail_view.dart';
 import 'admin/cycle_form.dart';
 import 'admin/piece_form.dart';
+import 'admin/reorder_dialog.dart';
+import '../models/piece_theatre.dart';
 
 class RepertoireView extends StatelessWidget {
   const RepertoireView({super.key});
@@ -14,8 +17,8 @@ class RepertoireView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final db = context.read<DatabaseService>();
-    final auth = context.read<AuthService>();
-    final isAdmin = auth.isAdmin;
+    final user = context.watch<User?>();
+    final isAdmin = user != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -24,14 +27,21 @@ class RepertoireView extends StatelessWidget {
           style: theme.textTheme.labelLarge?.copyWith(letterSpacing: 4),
         ),
         actions: [
-          if (isAdmin)
+          if (isAdmin) ...[
+            TextButton.icon(
+              onPressed: () => _showReorderCycles(context, db),
+              icon: const Icon(Icons.reorder, size: 16),
+              label: const Text("ORDRE", style: TextStyle(fontSize: 10)),
+            ),
             IconButton(
               icon: const Icon(Icons.add),
+              tooltip: "Ajouter un cycle",
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const CycleForm()),
               ),
             ),
+          ],
         ],
       ),
       body: StreamBuilder<List<Cycle>>(
@@ -70,13 +80,15 @@ class RepertoireView extends StatelessWidget {
                       if (isAdmin) ...[
                         IconButton(
                           icon: const Icon(Icons.edit, size: 20),
+                          tooltip: "Modifier le cycle",
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(builder: (_) => CycleForm(cycle: cycle)),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete, size: 20, color: Colors.redAccent),
+                          icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                          tooltip: "Supprimer le cycle",
                           onPressed: () => _confirmDeleteCycle(context, db, cycle),
                         ),
                       ],
@@ -94,13 +106,23 @@ class RepertoireView extends StatelessWidget {
                   if (isAdmin)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16.0),
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.add_circle_outline, size: 18),
-                        label: const Text("AJOUTER UNE PIÈCE"),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id)),
-                        ),
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            icon: const Icon(Icons.add_circle_outline, size: 18),
+                            label: const Text("AJOUTER UNE PIÈCE"),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id)),
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => _showReorderPieces(context, db, cycle),
+                            icon: const Icon(Icons.reorder, size: 16),
+                            label: const Text("RÉORDONNER LES PIÈCES", style: TextStyle(fontSize: 10)),
+                          ),
+                        ],
                       ),
                     ),
                   GridView.builder(
@@ -199,18 +221,27 @@ class RepertoireView extends StatelessWidget {
                                 ),
                                 if (isAdmin)
                                   Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: CircleAvatar(
-                                      backgroundColor: Colors.black54,
-                                      radius: 16,
-                                      child: IconButton(
-                                        icon: const Icon(Icons.edit, size: 14, color: Colors.white),
-                                        onPressed: () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id, piece: piece)),
+                                    top: 8,
+                                    right: 8,
+                                    child: Row(
+                                      children: [
+                                        _buildCircularAdminButton(
+                                          icon: Icons.edit, 
+                                          color: Colors.white,
+                                          tooltip: "Modifier la pièce",
+                                          onPressed: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id, piece: piece)),
+                                          ),
                                         ),
-                                      ),
+                                        const SizedBox(width: 8),
+                                        _buildCircularAdminButton(
+                                          icon: Icons.delete_outline, 
+                                          color: Colors.redAccent,
+                                          tooltip: "Supprimer la pièce",
+                                          onPressed: () => _confirmDeletePiece(context, db, cycle.id, piece),
+                                        ),
+                                      ],
                                     ),
                                   ),
                               ],
@@ -239,11 +270,46 @@ class RepertoireView extends StatelessWidget {
     );
   }
 
+  Widget _buildCircularAdminButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onPressed,
+    required String tooltip,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.5),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: const Color(0xFF0F172A), // Slate 900
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Icon(icon, size: 16, color: color),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _confirmDeleteCycle(BuildContext context, DatabaseService db, Cycle cycle) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Supprimer le cycle ?"),
+        title: const Text("Confirmation"),
         content: Text("Voulez-vous vraiment supprimer le cycle '${cycle.title}' et toutes ses pièces ?"),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
@@ -255,6 +321,56 @@ class RepertoireView extends StatelessWidget {
             child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
           ),
         ],
+      ),
+    );
+  }
+
+  void _confirmDeletePiece(BuildContext context, DatabaseService db, String cycleId, dynamic piece) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Confirmation"),
+        content: Text("Voulez-vous vraiment supprimer la pièce '${piece.title}' ?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () async {
+              await db.deletePiece(cycleId, piece.id);
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showReorderCycles(BuildContext context, DatabaseService db) async {
+    final items = await db.getCycles().first;
+    if (!context.mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ReorderItemsDialog<Cycle>(
+        title: "Ordre des Cycles",
+        initialItems: items,
+        itemBuilder: (cycle) => Text(cycle.title, style: const TextStyle(color: Colors.white)),
+        onSave: (newList) => db.updateCyclesOrder(newList),
+      ),
+    );
+  }
+
+  void _showReorderPieces(BuildContext context, DatabaseService db, Cycle cycle) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => ReorderItemsDialog<PieceTheatre>(
+        title: "Ordre des Pièces — ${cycle.title}",
+        initialItems: cycle.pieces,
+        itemBuilder: (piece) => Text(piece.title, style: const TextStyle(color: Colors.white)),
+        onSave: (newList) => db.updatePiecesOrder(cycle.id, newList),
       ),
     );
   }

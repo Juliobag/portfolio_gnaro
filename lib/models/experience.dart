@@ -4,6 +4,7 @@ class Experience {
   final String organization;
   final String period;
   final String description;
+  final int order;
 
   const Experience({
     required this.id,
@@ -11,6 +12,7 @@ class Experience {
     required this.organization,
     required this.period,
     required this.description,
+    this.order = 0,
   });
 
   Experience copyWith({
@@ -19,6 +21,7 @@ class Experience {
     String? organization,
     String? period,
     String? description,
+    int? order,
   }) {
     return Experience(
       id: id ?? this.id,
@@ -26,6 +29,7 @@ class Experience {
       organization: organization ?? this.organization,
       period: period ?? this.period,
       description: description ?? this.description,
+      order: order ?? this.order,
     );
   }
 
@@ -36,6 +40,7 @@ class Experience {
       'organization': organization,
       'period': period,
       'description': description,
+      'order': order,
     };
   }
 
@@ -46,6 +51,7 @@ class Experience {
       organization: map['organization'] ?? '',
       period: map['period'] ?? '',
       description: map['description'] ?? '',
+      order: map['order'] ?? 0,
     );
   }
 }

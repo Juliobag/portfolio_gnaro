@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/piece_theatre.dart';
@@ -14,9 +15,9 @@ class PieceDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final auth = context.read<AuthService>();
+    final user = context.watch<User?>();
     final db = context.read<DatabaseService>();
-    final isAdmin = auth.isAdmin;
+    final isAdmin = user != null;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -30,13 +31,15 @@ class PieceDetailView extends StatelessWidget {
               if (isAdmin && cycleId != null) ...[
                 IconButton(
                   icon: const Icon(Icons.edit),
+                  tooltip: "Modifier la pièce",
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycleId!, piece: piece)),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.redAccent),
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  tooltip: "Supprimer la pièce",
                   onPressed: () => _confirmDelete(context, db),
                 ),
               ],

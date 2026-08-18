@@ -91,9 +91,21 @@ class _CycleFormState extends State<CycleForm> {
               const SizedBox(height: 32),
               _isLoading
                   ? const CircularProgressIndicator()
-                  : ElevatedButton(
-                      onPressed: _save,
-                      child: const Text("ENREGISTRER"),
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: Theme.of(context).colorScheme.secondary.withOpacity(0.5)),
+                          ),
+                          child: const Text("ANNULER"),
+                        ),
+                        ElevatedButton(
+                          onPressed: _save,
+                          child: const Text("ENREGISTRER"),
+                        ),
+                      ],
                     ),
             ],
           ),
