@@ -1,67 +1,37 @@
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as path;
-import 'package:flutter/foundation.dart';
-import 'dart:io';
+import 'dart:convert';
 
+/// Spark-compatible image persistence.
+///
+/// Cloud Storage requires the Blaze plan for new Firebase projects. Small,
+/// compressed images are therefore stored as data URLs in Firestore.
 class StorageService {
-  FirebaseStorage? _storage;
+  static const int _authorMaxBytes = 450 * 1024;
+  static const int _pieceMaxBytes = 140 * 1024;
 
-  StorageService() {
-    try {
-      _storage = FirebaseStorage.instance;
-    } catch (e) {
-      debugPrint("Storage not initialized: $e");
+  Future<String> uploadImage(XFile file, String folder) async {
+    final bytes = await file.readAsBytes();
+    final maxBytes = folder == 'author' ? _authorMaxBytes : _pieceMaxBytes;
+    if (bytes.length > maxBytes) {
+      final maxKb = maxBytes ~/ 1024;
+      throw StateError(
+        'Image trop lourde (${bytes.length ~/ 1024} Ko). '
+        'Choisissez une image de moins de $maxKb Ko.',
+      );
     }
+    return 'data:${_mimeType(file.name)};base64,${base64Encode(bytes)}';
   }
 
-  Future<String?> uploadImage(XFile file, String folder) async {
-    if (_storage == null) {
-      debugPrint("❌ Erreur: Firebase Storage n'est pas initialisé.");
-      return null;
-    }
-    
-    try {
-      debugPrint("--- Début Upload ---");
-      String fileName = path.basename(file.path);
-      if (fileName.isEmpty || fileName.contains('blob')) {
-        fileName = 'img_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      }
-      
-      Reference ref = _storage!.ref().child('$folder/$fileName');
-      
-      final metadata = SettableMetadata(
-        contentType: 'image/jpeg',
-        customMetadata: {'picked-name': file.name},
-      );
-
-      UploadTask uploadTask;
-      if (kIsWeb) {
-        debugPrint("Lecture des données (Web)...");
-        final bytes = await file.readAsBytes();
-        debugPrint("Envoi putData (${bytes.length} bytes)...");
-        uploadTask = ref.putData(bytes, metadata);
-      } else {
-        uploadTask = ref.putFile(File(file.path), metadata);
-      }
-      // Écouter les événements de progression (utile pour le debug)
-      uploadTask.snapshotEvents.listen((TaskSnapshot snapshot) {
-        double progress = 100.0 * (snapshot.bytesTransferred / snapshot.totalBytes);
-        debugPrint("Progression: ${progress.toStringAsFixed(2)}% (${snapshot.bytesTransferred}/${snapshot.totalBytes})");
-      }, onError: (e) {
-        debugPrint("❌ Erreur pendant l'écoute du flux d'upload: $e");
-      });
-
-      final TaskSnapshot snapshot = await uploadTask;
-      debugPrint("Upload terminé, récupération de l'URL...");
-      
-      final String downloadUrl = await snapshot.ref.getDownloadURL();
-      debugPrint("✅ Succès: $downloadUrl");
-      return downloadUrl;
-      
-    } catch (e) {
-      debugPrint("❌ Erreur critique lors de l'upload: $e");
-      return null;
+  String _mimeType(String name) {
+    switch (name.split('.').last.toLowerCase()) {
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'gif':
+        return 'image/gif';
+      default:
+        return 'image/jpeg';
     }
   }
 }

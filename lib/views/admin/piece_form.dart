@@ -4,6 +4,7 @@ import '../../utils/image_picker_dialog.dart';
 import '../../models/piece_theatre.dart';
 import '../../services/database_service.dart';
 import '../../services/storage_service.dart';
+import '../../utils/portfolio_image.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -29,8 +30,12 @@ class _PieceFormState extends State<PieceForm> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.piece?.title ?? '');
-    _summaryController = TextEditingController(text: widget.piece?.summary ?? '');
-    _extractController = TextEditingController(text: widget.piece?.extract ?? '');
+    _summaryController = TextEditingController(
+      text: widget.piece?.summary ?? '',
+    );
+    _extractController = TextEditingController(
+      text: widget.piece?.extract ?? '',
+    );
     _imageUrl = widget.piece?.imageUrl;
   }
 
@@ -48,13 +53,17 @@ class _PieceFormState extends State<PieceForm> {
 
     if (result is XFile) {
       setState(() => _isLoading = true);
-      final storage = context.read<StorageService>();
-      final url = await storage.uploadImage(result, 'pieces');
-      if (mounted) {
-        setState(() {
-          _imageUrl = url;
-          _isLoading = false;
-        });
+      try {
+        final url = await StorageService().uploadImage(result, 'pieces');
+        if (mounted) setState(() => _imageUrl = url);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Erreur image : $e')));
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
       }
     } else if (result == "url") {
       final url = await UrlInputDialog.show(context, initialValue: _imageUrl);
@@ -90,9 +99,9 @@ class _PieceFormState extends State<PieceForm> {
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Erreur : $e")),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Erreur : $e")));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -103,7 +112,9 @@ class _PieceFormState extends State<PieceForm> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.piece == null ? "AJOUTER UNE PIÈCE" : "MODIFIER LA PIÈCE"),
+        title: Text(
+          widget.piece == null ? "AJOUTER UNE PIÈCE" : "MODIFIER LA PIÈCE",
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -120,33 +131,45 @@ class _PieceFormState extends State<PieceForm> {
                     color: Colors.grey[800],
                     borderRadius: BorderRadius.circular(8),
                     image: _imageUrl != null
-                        ? DecorationImage(image: NetworkImage(_imageUrl!), fit: BoxFit.cover)
+                        ? DecorationImage(
+                            image: PortfolioImage.provider(_imageUrl!),
+                            fit: BoxFit.cover,
+                          )
                         : null,
                   ),
                   child: _imageUrl == null
-                      ? const Icon(Icons.add_a_photo, size: 50, color: Colors.white54)
+                      ? const Icon(
+                          Icons.add_a_photo,
+                          size: 50,
+                          color: Colors.white54,
+                        )
                       : null,
                 ),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _titleController,
-                decoration: const InputDecoration(labelText: "Titre de la pièce"),
-                validator: (value) => value == null || value.isEmpty ? "Champ requis" : null,
+                decoration: const InputDecoration(
+                  labelText: "Titre de la pièce",
+                ),
+                validator: (value) =>
+                    value == null || value.isEmpty ? "Champ requis" : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _summaryController,
                 decoration: const InputDecoration(labelText: "Résumé"),
                 maxLines: 3,
-                validator: (value) => value == null || value.isEmpty ? "Champ requis" : null,
+                validator: (value) =>
+                    value == null || value.isEmpty ? "Champ requis" : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _extractController,
                 decoration: const InputDecoration(labelText: "Extrait"),
                 maxLines: 10,
-                validator: (value) => value == null || value.isEmpty ? "Champ requis" : null,
+                validator: (value) =>
+                    value == null || value.isEmpty ? "Champ requis" : null,
               ),
               const SizedBox(height: 32),
               _isLoading
@@ -157,7 +180,11 @@ class _PieceFormState extends State<PieceForm> {
                         OutlinedButton(
                           onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: Theme.of(context).colorScheme.secondary.withOpacity(0.5)),
+                            side: BorderSide(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.secondary.withOpacity(0.5),
+                            ),
                           ),
                           child: const Text("ANNULER"),
                         ),

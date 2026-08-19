@@ -1,9 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../utils/portfolio_image.dart';
 import 'package:provider/provider.dart';
 import '../models/cycle.dart';
 import '../services/database_service.dart';
-import '../services/auth_service.dart';
+import '../utils/artistic_background.dart';
 import 'piece_detail_view.dart';
 import 'admin/cycle_form.dart';
 import 'admin/piece_form.dart';
@@ -21,10 +22,14 @@ class RepertoireView extends StatelessWidget {
     final isAdmin = user != null;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           "RÉPERTOIRE",
-          style: theme.textTheme.labelLarge?.copyWith(letterSpacing: 4),
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: const Color(0xFFF3D878),
+            letterSpacing: 4,
+          ),
         ),
         actions: [
           if (isAdmin) ...[
@@ -44,305 +49,231 @@ class RepertoireView extends StatelessWidget {
           ],
         ],
       ),
-      body: StreamBuilder<List<Cycle>>(
-        stream: db.getCycles(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          
-          final cycles = snapshot.data ?? [];
-          
-          if (cycles.isEmpty) {
-            return const Center(child: Text("Aucun cycle disponible."));
-          }
+      body: ArtisticBackground(
+        child: StreamBuilder<List<Cycle>>(
+          stream: db.getCycles(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40),
-            itemCount: cycles.length,
-            itemBuilder: (context, index) {
-              final cycle = cycles[index];
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          cycle.title.toUpperCase(),
-                          style: theme.textTheme.displayMedium?.copyWith(
-                            letterSpacing: 2,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      if (isAdmin) ...[
-                        IconButton(
-                          icon: const Icon(Icons.edit, size: 20),
-                          tooltip: "Modifier le cycle",
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => CycleForm(cycle: cycle)),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                          tooltip: "Supprimer le cycle",
-                          onPressed: () => _confirmDeleteCycle(context, db, cycle),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    cycle.description,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      color: theme.textTheme.bodyMedium?.color?.withOpacity(0.85),
+            final cycles = snapshot.data ?? [];
+
+            if (cycles.isEmpty) {
+              return Center(
+                child: ArtisticSurface(
+                  child: Text(
+                    "Aucun cycle disponible.",
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: const Color(0xFFE8EDF5),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  if (isAdmin)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: Row(
-                        children: [
-                          TextButton.icon(
-                            icon: const Icon(Icons.add_circle_outline, size: 18),
-                            label: const Text("AJOUTER UNE PIÈCE"),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id)),
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => _showReorderPieces(context, db, cycle),
-                            icon: const Icon(Icons.reorder, size: 16),
-                            label: const Text("RÉORDONNER LES PIÈCES", style: TextStyle(fontSize: 10)),
-                          ),
-                        ],
-                      ),
+                ),
+              );
+            }
+
+            return SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final crossAxisCount = constraints.maxWidth >= 980
+                      ? 3
+                      : constraints.maxWidth >= 560
+                      ? 2
+                      : 1;
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 34,
                     ),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 20,
-                      mainAxisSpacing: 20,
-                      childAspectRatio: 0.85,
-                    ),
-                    itemCount: cycle.pieces.length,
-                    itemBuilder: (context, pIndex) {
-                      final piece = cycle.pieces[pIndex];
-                      return Hero(
-                        tag: 'piece_${piece.id}',
-                        child: Material(
-                          elevation: 4,
-                          shadowColor: Colors.black.withOpacity(0.2),
-                          color: theme.cardTheme.color,
-                          shape: theme.cardTheme.shape,
-                          child: InkWell(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => PieceDetailView(
-                                piece: piece,
-                                cycleId: cycle.id,
-                              )),
-                            ),
-                            child: Stack(
+                    itemCount: cycles.length,
+                    itemBuilder: (context, index) {
+                      final cycle = cycles[index];
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1120),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 54),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      flex: 5,
-                                      child: piece.imageUrl != null
-                                          ? Image.network(
-                                              piece.imageUrl!,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error, stackTrace) => Container(
-                                                color: theme.colorScheme.primary.withOpacity(0.05),
-                                                child: const Icon(Icons.image_not_supported_outlined, color: Colors.white10),
-                                              ),
-                                            )
-                                          : Container(color: theme.colorScheme.primary.withOpacity(0.05)),
+                                _CycleHeader(
+                                  cycle: cycle,
+                                  isAdmin: isAdmin,
+                                  onEdit: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => CycleForm(cycle: cycle),
                                     ),
-                                    Expanded(
-                                      flex: 6,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.start,
-                                          children: [
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              piece.title,
-                                              textAlign: TextAlign.center,
-                                              style: theme.textTheme.bodyLarge?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 14,
-                                                color: theme.textTheme.bodyLarge?.color,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Container(
-                                              height: 1,
-                                              width: 20,
-                                              color: theme.colorScheme.secondary,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              piece.summary,
-                                              textAlign: TextAlign.center,
-                                              maxLines: 3,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                fontStyle: FontStyle.italic,
-                                                height: 1.1,
-                                                fontSize: 11,
-                                                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.9),
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                            Text(
-                                              "DÉCOUVRIR",
-                                              style: TextStyle(
-                                                fontSize: 8,
-                                                letterSpacing: 2,
-                                                color: theme.colorScheme.secondary,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                  onDelete: () =>
+                                      _confirmDeleteCycle(context, db, cycle),
                                 ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  cycle.description,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: const Color(0xFFDDE6F3),
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.55,
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
                                 if (isAdmin)
-                                  Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: Row(
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 18),
+                                    child: Wrap(
+                                      spacing: 12,
+                                      runSpacing: 10,
                                       children: [
-                                        _buildCircularAdminButton(
-                                          icon: Icons.edit, 
-                                          color: Colors.white,
-                                          tooltip: "Modifier la pièce",
+                                        TextButton.icon(
+                                          icon: const Icon(
+                                            Icons.add_circle_outline,
+                                            size: 18,
+                                          ),
+                                          label: const Text(
+                                            "AJOUTER UNE PIÈCE",
+                                          ),
                                           onPressed: () => Navigator.push(
                                             context,
-                                            MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycle.id, piece: piece)),
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  PieceForm(cycleId: cycle.id),
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(width: 8),
-                                        _buildCircularAdminButton(
-                                          icon: Icons.delete_outline, 
-                                          color: Colors.redAccent,
-                                          tooltip: "Supprimer la pièce",
-                                          onPressed: () => _confirmDeletePiece(context, db, cycle.id, piece),
+                                        TextButton.icon(
+                                          onPressed: () => _showReorderPieces(
+                                            context,
+                                            db,
+                                            cycle,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.reorder,
+                                            size: 16,
+                                          ),
+                                          label: const Text(
+                                            "RÉORDONNER LES PIÈCES",
+                                            style: TextStyle(fontSize: 10),
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
+                                GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: crossAxisCount,
+                                        crossAxisSpacing: 22,
+                                        mainAxisSpacing: 22,
+                                        childAspectRatio: 0.82,
+                                      ),
+                                  itemCount: cycle.pieces.length,
+                                  itemBuilder: (context, pIndex) {
+                                    final piece = cycle.pieces[pIndex];
+                                    return _PieceCard(
+                                      piece: piece,
+                                      cycleId: cycle.id,
+                                      isAdmin: isAdmin,
+                                      onEdit: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => PieceForm(
+                                            cycleId: cycle.id,
+                                            piece: piece,
+                                          ),
+                                        ),
+                                      ),
+                                      onDelete: () => _confirmDeletePiece(
+                                        context,
+                                        db,
+                                        cycle.id,
+                                        piece,
+                                      ),
+                                    );
+                                  },
+                                ),
+                                if (index < cycles.length - 1) ...[
+                                  const SizedBox(height: 48),
+                                  Center(child: ArtisticSectionMark(width: 58)),
+                                ],
                               ],
                             ),
                           ),
                         ),
                       );
                     },
-                  ),
-                  const SizedBox(height: 60),
-                  if (index < cycles.length - 1)
-                    Center(
-                      child: Container(
-                        height: 1,
-                        width: 100,
-                        color: Colors.black12,
-                        margin: const EdgeInsets.only(bottom: 60),
-                      ),
-                    ),
-                ],
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildCircularAdminButton({
-    required IconData icon,
-    required Color color,
-    required VoidCallback onPressed,
-    required String tooltip,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.5),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: const Color(0xFF0F172A), // Slate 900
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Icon(icon, size: 16, color: color),
-            ),
-          ),
+                  );
+                },
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  void _confirmDeleteCycle(BuildContext context, DatabaseService db, Cycle cycle) {
+  void _confirmDeleteCycle(
+    BuildContext context,
+    DatabaseService db,
+    Cycle cycle,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Confirmation"),
-        content: Text("Voulez-vous vraiment supprimer le cycle '${cycle.title}' et toutes ses pièces ?"),
+        content: Text(
+          "Voulez-vous vraiment supprimer le cycle '${cycle.title}' et toutes ses pièces ?",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("ANNULER"),
+          ),
           TextButton(
             onPressed: () async {
               await db.deleteCycle(cycle.id);
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
+            child: const Text(
+              "SUPPRIMER",
+              style: TextStyle(color: Colors.redAccent),
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _confirmDeletePiece(BuildContext context, DatabaseService db, String cycleId, dynamic piece) {
+  void _confirmDeletePiece(
+    BuildContext context,
+    DatabaseService db,
+    String cycleId,
+    dynamic piece,
+  ) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Confirmation"),
-        content: Text("Voulez-vous vraiment supprimer la pièce '${piece.title}' ?"),
+        content: Text(
+          "Voulez-vous vraiment supprimer la pièce '${piece.title}' ?",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("ANNULER"),
+          ),
           TextButton(
             onPressed: () async {
               await db.deletePiece(cycleId, piece.id);
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
+            child: const Text(
+              "SUPPRIMER",
+              style: TextStyle(color: Colors.redAccent),
+            ),
           ),
         ],
       ),
@@ -359,13 +290,18 @@ class RepertoireView extends StatelessWidget {
       builder: (context) => ReorderItemsDialog<Cycle>(
         title: "Ordre des Cycles",
         initialItems: items,
-        itemBuilder: (cycle) => Text(cycle.title, style: const TextStyle(color: Colors.white)),
+        itemBuilder: (cycle) =>
+            Text(cycle.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updateCyclesOrder(newList),
       ),
     );
   }
 
-  void _showReorderPieces(BuildContext context, DatabaseService db, Cycle cycle) {
+  void _showReorderPieces(
+    BuildContext context,
+    DatabaseService db,
+    Cycle cycle,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -373,8 +309,279 @@ class RepertoireView extends StatelessWidget {
       builder: (context) => ReorderItemsDialog<PieceTheatre>(
         title: "Ordre des Pièces — ${cycle.title}",
         initialItems: cycle.pieces,
-        itemBuilder: (piece) => Text(piece.title, style: const TextStyle(color: Colors.white)),
+        itemBuilder: (piece) =>
+            Text(piece.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updatePiecesOrder(cycle.id, newList),
+      ),
+    );
+  }
+}
+
+class _CycleHeader extends StatelessWidget {
+  final Cycle cycle;
+  final bool isAdmin;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _CycleHeader({
+    required this.cycle,
+    required this.isAdmin,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                cycle.title.toUpperCase(),
+                style: theme.textTheme.displayMedium?.copyWith(
+                  color: const Color(0xFFF8FAFC),
+                  letterSpacing: 2.8,
+                  fontSize: 23,
+                  fontWeight: FontWeight.w400,
+                  height: 1.18,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const ArtisticSectionMark(width: 34),
+            ],
+          ),
+        ),
+        if (isAdmin) ...[
+          const SizedBox(width: 12),
+          IconButton(
+            icon: const Icon(Icons.edit, size: 20),
+            tooltip: "Modifier le cycle",
+            onPressed: onEdit,
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF07101D).withValues(alpha: 0.82),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(
+              Icons.delete_outline,
+              size: 20,
+              color: Colors.redAccent,
+            ),
+            tooltip: "Supprimer le cycle",
+            onPressed: onDelete,
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF07101D).withValues(alpha: 0.82),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PieceCard extends StatelessWidget {
+  final PieceTheatre piece;
+  final String cycleId;
+  final bool isAdmin;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _PieceCard({
+    required this.piece,
+    required this.cycleId,
+    required this.isAdmin,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Hero(
+      tag: 'piece_${piece.id}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PieceDetailView(piece: piece, cycleId: cycleId),
+            ),
+          ),
+          borderRadius: BorderRadius.circular(6),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: const Color(0xFF07101D).withValues(alpha: 0.82),
+              border: Border.all(
+                color: const Color(0xFFD7B646).withValues(alpha: 0.22),
+              ),
+              borderRadius: BorderRadius.circular(6),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  blurRadius: 28,
+                  offset: const Offset(0, 16),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (piece.imageUrl != null)
+                              Image(
+                                image: PortfolioImage.provider(piece.imageUrl!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const ColoredBox(
+                                      color: Color(0xFF102033),
+                                      child: Icon(
+                                        Icons.image_not_supported_outlined,
+                                        color: Colors.white24,
+                                      ),
+                                    ),
+                              )
+                            else
+                              const ColoredBox(color: Color(0xFF102033)),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withValues(alpha: 0.42),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          child: Column(
+                            children: [
+                              Text(
+                                piece.title,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: const Color(0xFFF8FAFC),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  height: 1.22,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const ArtisticSectionMark(width: 18),
+                              const SizedBox(height: 10),
+                              Expanded(
+                                child: Text(
+                                  piece.summary,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: const Color(0xFFDDE6F3),
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.32,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                "DÉCOUVRIR",
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: const Color(0xFFD7B646),
+                                  fontSize: 9,
+                                  letterSpacing: 2.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (isAdmin)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Row(
+                        children: [
+                          _CardAction(
+                            icon: Icons.edit,
+                            color: Colors.white,
+                            tooltip: "Modifier la pièce",
+                            onPressed: onEdit,
+                          ),
+                          const SizedBox(width: 8),
+                          _CardAction(
+                            icon: Icons.delete_outline,
+                            color: Colors.redAccent,
+                            tooltip: "Supprimer la pièce",
+                            onPressed: onDelete,
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardAction extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _CardAction({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: const Color(0xFF07101D).withValues(alpha: 0.86),
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(icon, size: 16, color: color),
+          ),
+        ),
       ),
     );
   }

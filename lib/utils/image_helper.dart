@@ -6,14 +6,18 @@ class ImageHelper {
   static Future<XFile?> pickImageFromGallery() async {
     return await _picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 80,
+      imageQuality: 60,
+      maxWidth: 1000,
+      maxHeight: 1000,
     );
   }
 
   static Future<XFile?> pickImageFromCamera() async {
     return await _picker.pickImage(
       source: ImageSource.camera,
-      imageQuality: 80,
+      imageQuality: 60,
+      maxWidth: 1000,
+      maxHeight: 1000,
     );
   }
 }

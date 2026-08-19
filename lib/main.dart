@@ -5,7 +5,6 @@ import 'utils/app_theme.dart';
 import 'views/home_page.dart';
 import 'services/auth_service.dart';
 import 'services/database_service.dart';
-import 'services/storage_service.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -23,7 +22,6 @@ void main() async {
       providers: [
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<DatabaseService>(create: (_) => DatabaseService()),
-        Provider<StorageService>(create: (_) => StorageService()),
         StreamProvider(
           create: (context) => context.read<AuthService>().user,
           initialData: null,
@@ -40,7 +38,7 @@ class GnaroPortfolio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gnaro - Portfolio',
+      title: 'Gnaro Essoham - Portfolio',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,

@@ -1,11 +1,11 @@
 {
-    "name": "portfolio_gnaro",
-    "short_name": "portfolio_gnaro",
+    "name": "Gnaro Essoham - Portfolio",
+    "short_name": "GE Portfolio",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Portfolio de GNARO Essoham Laurence.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

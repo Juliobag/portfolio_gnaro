@@ -1,10 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../utils/portfolio_image.dart';
 import 'package:provider/provider.dart';
 import '../models/piece_theatre.dart';
 import '../models/cycle.dart';
 import '../services/database_service.dart';
-import '../services/auth_service.dart';
+import '../utils/artistic_background.dart';
 import 'admin/piece_form.dart';
 
 class PieceDetailView extends StatelessWidget {
@@ -35,127 +36,178 @@ class PieceDetailView extends StatelessWidget {
         }
 
         return Scaffold(
-          backgroundColor: theme.colorScheme.surface,
-          body: CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                expandedHeight: 220,
-                pinned: true,
-                backgroundColor: theme.colorScheme.primary,
-                actions: [
-                  if (isAdmin && cycleId != null) ...[
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      tooltip: "Modifier la pièce",
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => PieceForm(cycleId: cycleId!, piece: currentPiece)),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      tooltip: "Supprimer la pièce",
-                      onPressed: () => _confirmDelete(context, db),
-                    ),
-                  ],
-                ],
-                flexibleSpace: FlexibleSpaceBar(
-                  background: currentPiece.imageUrl != null
-                      ? Image.network(
-                          currentPiece.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            color: theme.colorScheme.primary.withOpacity(0.1),
-                            child: const Icon(Icons.broken_image, color: Colors.white24, size: 50),
-                          ),
-                        )
-                      : Container(color: theme.colorScheme.primary.withOpacity(0.1)),
-                ),
-                iconTheme: IconThemeData(color: theme.colorScheme.secondary),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Hero(
-                        tag: 'piece_${currentPiece.id}',
-                        child: Material(
-                          color: Colors.transparent,
-                          child: Text(
-                            currentPiece.title.toUpperCase(),
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontSize: 24,
-                              letterSpacing: 2,
-                              height: 1.1,
+          backgroundColor: Colors.transparent,
+          body: ArtisticBackground(
+            child: CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  expandedHeight: 300,
+                  pinned: true,
+                  backgroundColor: const Color(0xFF020617),
+                  actions: [
+                    if (isAdmin && cycleId != null) ...[
+                      IconButton(
+                        icon: const Icon(Icons.edit),
+                        tooltip: "Modifier la pièce",
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PieceForm(
+                              cycleId: cycleId!,
+                              piece: currentPiece,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Container(height: 2, width: 30, color: theme.colorScheme.secondary),
-                      const SizedBox(height: 30),
-                      Text(
-                        "RÉSUMÉ",
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          letterSpacing: 2,
-                          fontSize: 11,
+                      IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.redAccent,
                         ),
+                        tooltip: "Supprimer la pièce",
+                        onPressed: () => _confirmDelete(context, db),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        currentPiece.summary,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          height: 1.6,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface.withOpacity(0.5),
-                          border: Border.all(color: theme.colorScheme.secondary.withOpacity(0.2)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 15,
-                              offset: const Offset(0, 5),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "EXTRAIT DE L'ŒUVRE",
-                              style: TextStyle(
-                                letterSpacing: 3,
-                                fontWeight: FontWeight.w400,
-                                fontSize: 10,
-                                color: theme.colorScheme.secondary,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              currentPiece.extract,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontStyle: FontStyle.italic,
-                                height: 1.8,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 40),
                     ],
+                  ],
+                  flexibleSpace: FlexibleSpaceBar(
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (currentPiece.imageUrl != null)
+                          Image(
+                            image: PortfolioImage.provider(
+                              currentPiece.imageUrl!,
+                            ),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const ColoredBox(
+                                  color: Color(0xFF102033),
+                                  child: Icon(
+                                    Icons.broken_image,
+                                    color: Colors.white24,
+                                    size: 50,
+                                  ),
+                                ),
+                          )
+                        else
+                          const ColoredBox(color: Color(0xFF102033)),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.08),
+                                Colors.black.withValues(alpha: 0.72),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  iconTheme: const IconThemeData(color: Color(0xFFF3D878)),
+                ),
+                SliverToBoxAdapter(
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 34,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Hero(
+                                tag: 'piece_${currentPiece.id}',
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: Text(
+                                    currentPiece.title.toUpperCase(),
+                                    style: theme.textTheme.displayLarge
+                                        ?.copyWith(
+                                          color: const Color(0xFFF8FAFC),
+                                          fontSize: 28,
+                                          letterSpacing: 3.2,
+                                          height: 1.16,
+                                          shadows: [
+                                            Shadow(
+                                              color: Colors.black.withValues(
+                                                alpha: 0.44,
+                                              ),
+                                              blurRadius: 18,
+                                              offset: const Offset(0, 8),
+                                            ),
+                                          ],
+                                        ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const ArtisticSectionMark(),
+                              const SizedBox(height: 30),
+                              Text(
+                                "RÉSUMÉ",
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: const Color(0xFFD7B646),
+                                  letterSpacing: 2.4,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              ArtisticSurface(
+                                child: Text(
+                                  currentPiece.summary,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    color: const Color(0xFFE8EDF5),
+                                    height: 1.65,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 34),
+                              ArtisticSurface(
+                                padding: const EdgeInsets.all(28),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      "EXTRAIT DE L'ŒUVRE",
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            color: const Color(0xFFD7B646),
+                                            letterSpacing: 3,
+                                            fontSize: 10,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 20),
+                                    Text(
+                                      currentPiece.extract,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: const Color(0xFFE8EDF5),
+                                            fontStyle: FontStyle.italic,
+                                            height: 1.84,
+                                            fontSize: 16,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 40),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -167,18 +219,27 @@ class PieceDetailView extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Supprimer la pièce ?"),
-        content: Text("Voulez-vous vraiment supprimer la pièce '${piece.title}' ?"),
+        content: Text(
+          "Voulez-vous vraiment supprimer la pièce '${piece.title}' ?",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("ANNULER"),
+          ),
           TextButton(
             onPressed: () async {
+              final navigator = Navigator.of(context);
               await db.deletePiece(cycleId!, piece.id);
-              if (context.mounted) {
-                Navigator.pop(context); // Close dialog
-                Navigator.pop(context); // Back to repertoire
+              if (navigator.mounted) {
+                navigator.pop();
+                navigator.pop();
               }
             },
-            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
+            child: const Text(
+              "SUPPRIMER",
+              style: TextStyle(color: Colors.redAccent),
+            ),
           ),
         ],
       ),

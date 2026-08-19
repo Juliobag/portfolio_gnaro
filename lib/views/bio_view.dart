@@ -1,11 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../services/database_service.dart';
-import '../services/auth_service.dart';
 import '../models/award.dart';
 import '../models/experience.dart';
 import '../models/formation.dart';
+import '../services/database_service.dart';
+import '../utils/artistic_background.dart';
 import 'admin/award_form.dart';
 import 'admin/experience_form.dart';
 import 'admin/formation_form.dart';
@@ -22,245 +22,214 @@ class BioView extends StatelessWidget {
     final isAdmin = user != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("BIOGRAPHIE")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Parcours", style: theme.textTheme.displayMedium),
-            const SizedBox(height: 16),
-            StreamBuilder(
-              stream: db.getGlobalContent(),
-              builder: (context, snapshot) {
-                final bio = (snapshot.data?.data() as Map<String, dynamic>?)?['biography'] ?? "...";
-                return GestureDetector(
-                  onLongPress: () {
-                    if (isAdmin) {
-                      _editGlobalField(context, "biography", bio);
-                    }
-                  },
-                  child: Text(bio, style: theme.textTheme.bodyLarge),
-                );
-              },
-            ),
-            
-            const SizedBox(height: 40),
-            _buildSectionHeader(
-              context, 
-              "Prix et Reconnaissances", 
-              isAdmin, 
-              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AwardForm())),
-              onReorder: () => _showReorderAwards(context, db),
-            ),
-            const SizedBox(height: 16),
-            StreamBuilder<List<Award>>(
-              stream: db.getAwards(),
-              builder: (context, snapshot) {
-                final awards = snapshot.data ?? [];
-                return Column(
-                  children: awards.map((a) => Padding(
-                    padding: const EdgeInsets.only(bottom: 24.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text("${a.title} (${a.year})",
-                                  style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 4),
-                              Text(a.description, style: theme.textTheme.bodyMedium),
-                            ],
-                          ),
-                        ),
-                        if (isAdmin) 
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildAdminActionButton(
-                                icon: Icons.edit, 
-                                color: theme.colorScheme.secondary,
-                                label: "MODIFIER",
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AwardForm(award: a)))
-                              ),
-                              _buildAdminActionButton(
-                                icon: Icons.delete_outline, 
-                                color: Colors.redAccent,
-                                label: "SUPPRIMER",
-                                onPressed: () => _confirmDelete(context, "ce prix", () => db.deleteAward(a.id))
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  )).toList(),
-                );
-              },
-            ),
-
-            const SizedBox(height: 40),
-            _buildSectionHeader(
-              context, 
-              "Expériences", 
-              isAdmin, 
-              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExperienceForm())),
-              onReorder: () => _showReorderExperiences(context, db),
-            ),
-            const SizedBox(height: 16),
-            StreamBuilder<List<Experience>>(
-              stream: db.getExperiences(),
-              builder: (context, snapshot) {
-                final experiences = snapshot.data ?? [];
-                return Column(
-                  children: experiences.map((e) => Padding(
-                    padding: const EdgeInsets.only(bottom: 24.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(e.title, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
-                              Text(e.organization, style: theme.textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic)),
-                              Text(e.period, style: theme.textTheme.bodySmall),
-                              const SizedBox(height: 4),
-                              Text(e.description, style: theme.textTheme.bodyMedium),
-                            ],
-                          ),
-                        ),
-                        if (isAdmin)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildAdminActionButton(
-                                icon: Icons.edit, 
-                                color: theme.colorScheme.secondary,
-                                label: "MODIFIER",
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExperienceForm(experience: e)))
-                              ),
-                              _buildAdminActionButton(
-                                icon: Icons.delete_outline, 
-                                color: Colors.redAccent,
-                                label: "SUPPRIMER",
-                                onPressed: () => _confirmDelete(context, "cette expérience", () => db.deleteExperience(e.id))
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  )).toList(),
-                );
-              },
-            ),
-
-            const SizedBox(height: 40),
-            _buildSectionHeader(
-              context, 
-              "Formations", 
-              isAdmin, 
-              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FormationForm())),
-              onReorder: () => _showReorderFormations(context, db),
-            ),
-            const SizedBox(height: 16),
-            StreamBuilder<List<Formation>>(
-              stream: db.getFormations(),
-              builder: (context, snapshot) {
-                final formations = snapshot.data ?? [];
-                return Column(
-                  children: formations.map((f) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Icon(Icons.school_outlined, size: 16, color: theme.colorScheme.secondary),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text("${f.date} — ${f.title}", style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                              Text("Animé par ${f.trainer}", style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
-                            ],
-                          ),
-                        ),
-                        if (isAdmin)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildAdminActionButton(
-                                icon: Icons.edit, 
-                                color: theme.colorScheme.secondary,
-                                label: "MODIFIER",
-                                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FormationForm(formation: f)))
-                              ),
-                              _buildAdminActionButton(
-                                icon: Icons.delete_outline, 
-                                color: Colors.redAccent,
-                                label: "SUPPRIMER",
-                                onPressed: () => _confirmDelete(context, "cette formation", () => db.deleteFormation(f.id))
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  )).toList(),
-                );
-              },
-            ),
-          ],
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text(
+          "BIOGRAPHIE",
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: const Color(0xFFF3D878),
+            letterSpacing: 4,
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildAdminActionButton({
-    required IconData icon,
-    required Color color,
-    required VoidCallback onPressed,
-    required String label,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8.0),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Material(
-          color: const Color(0xFF1E293B), // Slate 800
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 14, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
+      body: ArtisticBackground(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _PageTitle(
+                      title: "Parcours",
+                      subtitle:
+                          "Une trajectoire d'ecriture, de scene et de transmission.",
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 28),
+                    StreamBuilder(
+                      stream: db.getGlobalContent(),
+                      builder: (context, snapshot) {
+                        final bio =
+                            (snapshot.data?.data()
+                                as Map<String, dynamic>?)?['biography'] ??
+                            "...";
+                        return GestureDetector(
+                          onLongPress: () {
+                            if (isAdmin) {
+                              _editGlobalField(context, db, "biography", bio);
+                            }
+                          },
+                          child: ArtisticSurface(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 28,
+                              vertical: 26,
+                            ),
+                            child: Text(
+                              bio,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: const Color(0xFFE8EDF5),
+                                height: 1.75,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 44),
+                    _buildSectionHeader(
+                      context,
+                      "Prix et Reconnaissances",
+                      isAdmin,
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const AwardForm()),
+                      ),
+                      onReorder: () => _showReorderAwards(context, db),
+                    ),
+                    const SizedBox(height: 16),
+                    StreamBuilder<List<Award>>(
+                      stream: db.getAwards(),
+                      builder: (context, snapshot) {
+                        final awards = snapshot.data ?? [];
+                        return Column(
+                          children: awards
+                              .map(
+                                (award) => _InfoItem(
+                                  icon: Icons.workspace_premium_outlined,
+                                  title: "${award.title} (${award.year})",
+                                  description: award.description,
+                                  actions: isAdmin
+                                      ? _adminActions(
+                                          context,
+                                          edit: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  AwardForm(award: award),
+                                            ),
+                                          ),
+                                          delete: () => _confirmDelete(
+                                            context,
+                                            "ce prix",
+                                            () => db.deleteAward(award.id),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 38),
+                    _buildSectionHeader(
+                      context,
+                      "Experiences",
+                      isAdmin,
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ExperienceForm(),
+                        ),
+                      ),
+                      onReorder: () => _showReorderExperiences(context, db),
+                    ),
+                    const SizedBox(height: 16),
+                    StreamBuilder<List<Experience>>(
+                      stream: db.getExperiences(),
+                      builder: (context, snapshot) {
+                        final experiences = snapshot.data ?? [];
+                        return Column(
+                          children: experiences
+                              .map(
+                                (experience) => _InfoItem(
+                                  icon: Icons.theater_comedy_outlined,
+                                  title: experience.title,
+                                  subtitle:
+                                      "${experience.organization} - ${experience.period}",
+                                  description: experience.description,
+                                  actions: isAdmin
+                                      ? _adminActions(
+                                          context,
+                                          edit: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => ExperienceForm(
+                                                experience: experience,
+                                              ),
+                                            ),
+                                          ),
+                                          delete: () => _confirmDelete(
+                                            context,
+                                            "cette experience",
+                                            () => db.deleteExperience(
+                                              experience.id,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 38),
+                    _buildSectionHeader(
+                      context,
+                      "Formations",
+                      isAdmin,
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const FormationForm(),
+                        ),
+                      ),
+                      onReorder: () => _showReorderFormations(context, db),
+                    ),
+                    const SizedBox(height: 16),
+                    StreamBuilder<List<Formation>>(
+                      stream: db.getFormations(),
+                      builder: (context, snapshot) {
+                        final formations = snapshot.data ?? [];
+                        return Column(
+                          children: formations
+                              .map(
+                                (formation) => _InfoItem(
+                                  icon: Icons.school_outlined,
+                                  title:
+                                      "${formation.date} - ${formation.title}",
+                                  subtitle: "Anime par ${formation.trainer}",
+                                  actions: isAdmin
+                                      ? _adminActions(
+                                          context,
+                                          edit: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => FormationForm(
+                                                formation: formation,
+                                              ),
+                                            ),
+                                          ),
+                                          delete: () => _confirmDelete(
+                                            context,
+                                            "cette formation",
+                                            () => db.deleteFormation(
+                                              formation.id,
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -269,11 +238,75 @@ class BioView extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title, bool isAdmin, VoidCallback onAdd, {VoidCallback? onReorder}) {
+  List<Widget> _adminActions(
+    BuildContext context, {
+    required VoidCallback edit,
+    required VoidCallback delete,
+  }) {
+    return [
+      _buildAdminActionButton(
+        icon: Icons.edit,
+        color: const Color(0xFFD7B646),
+        label: "MODIFIER",
+        onPressed: edit,
+      ),
+      _buildAdminActionButton(
+        icon: Icons.delete_outline,
+        color: Colors.redAccent,
+        label: "SUPPRIMER",
+        onPressed: delete,
+      ),
+    ];
+  }
+
+  Widget _buildAdminActionButton({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onPressed,
+    required String label,
+  }) {
+    return Tooltip(
+      message: label,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18, color: color),
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xFF07101D).withValues(alpha: 0.82),
+          side: BorderSide(color: color.withValues(alpha: 0.28)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(
+    BuildContext context,
+    String title,
+    bool isAdmin,
+    VoidCallback onAdd, {
+    VoidCallback? onReorder,
+  }) {
+    final theme = Theme.of(context);
+
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(child: Text(title, style: Theme.of(context).textTheme.displayMedium)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: theme.textTheme.displayMedium?.copyWith(
+                  color: const Color(0xFFF8FAFC),
+                  fontSize: 21,
+                  letterSpacing: 2.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const ArtisticSectionMark(width: 30),
+            ],
+          ),
+        ),
         if (isAdmin) ...[
           if (onReorder != null)
             TextButton.icon(
@@ -287,11 +320,12 @@ class BioView extends StatelessWidget {
             icon: const Icon(Icons.add, size: 18),
             label: const Text("AJOUTER"),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.secondary,
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              elevation: 4,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: const Color(0xFFD7B646),
+              foregroundColor: const Color(0xFF06101D),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
             ),
           ),
         ],
@@ -309,7 +343,8 @@ class BioView extends StatelessWidget {
       builder: (context) => ReorderItemsDialog<Award>(
         title: "Ordre des Prix",
         initialItems: items,
-        itemBuilder: (award) => Text(award.title, style: const TextStyle(color: Colors.white)),
+        itemBuilder: (award) =>
+            Text(award.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updateAwardsOrder(newList),
       ),
     );
@@ -323,9 +358,10 @@ class BioView extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => ReorderItemsDialog<Experience>(
-        title: "Ordre des Expériences",
+        title: "Ordre des Experiences",
         initialItems: items,
-        itemBuilder: (exp) => Text(exp.title, style: const TextStyle(color: Colors.white)),
+        itemBuilder: (exp) =>
+            Text(exp.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updateExperiencesOrder(newList),
       ),
     );
@@ -341,18 +377,25 @@ class BioView extends StatelessWidget {
       builder: (context) => ReorderItemsDialog<Formation>(
         title: "Ordre des Formations",
         initialItems: items,
-        itemBuilder: (f) => Text(f.title, style: const TextStyle(color: Colors.white)),
+        itemBuilder: (formation) =>
+            Text(formation.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updateFormationsOrder(newList),
       ),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, String itemLabel, VoidCallback onDelete) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    String itemLabel,
+    VoidCallback onDelete,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Confirmation"),
-        content: Text("Voulez-vous vraiment supprimer $itemLabel ? Cette action est irréversible."),
+        content: Text(
+          "Voulez-vous vraiment supprimer $itemLabel ? Cette action est irreversible.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -360,7 +403,10 @@ class BioView extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text("SUPPRIMER", style: TextStyle(color: Colors.redAccent)),
+            child: const Text(
+              "SUPPRIMER",
+              style: TextStyle(color: Colors.redAccent),
+            ),
           ),
         ],
       ),
@@ -371,7 +417,12 @@ class BioView extends StatelessWidget {
     }
   }
 
-  Future<void> _editGlobalField(BuildContext context, String field, String currentValue) async {
+  Future<void> _editGlobalField(
+    BuildContext context,
+    DatabaseService db,
+    String field,
+    String currentValue,
+  ) async {
     final controller = TextEditingController(text: currentValue);
     showDialog(
       context: context,
@@ -383,15 +434,129 @@ class BioView extends StatelessWidget {
           decoration: const InputDecoration(border: OutlineInputBorder()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ANNULER")),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("ANNULER"),
+          ),
           TextButton(
             onPressed: () async {
-              await context.read<DatabaseService>().updateGlobalContent({field: controller.text});
-              if (context.mounted) Navigator.pop(context);
+              final navigator = Navigator.of(context);
+              await db.updateGlobalContent({field: controller.text});
+              if (navigator.mounted) navigator.pop();
             },
             child: const Text("ENREGISTRER"),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PageTitle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const _PageTitle({required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title.toUpperCase(),
+          style: theme.textTheme.displayLarge?.copyWith(
+            color: const Color(0xFFF8FAFC),
+            fontSize: 30,
+            letterSpacing: 5,
+          ),
+        ),
+        const SizedBox(height: 12),
+        const ArtisticSectionMark(),
+        const SizedBox(height: 16),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: const Color(0xFFCBD5E1),
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? description;
+  final List<Widget>? actions;
+
+  const _InfoItem({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.description,
+    this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: ArtisticSurface(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: const Color(0xFFD7B646), size: 22),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: const Color(0xFFF8FAFC),
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFFD7B646),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                  if (description != null && description!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      description!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: const Color(0xFFDDE6F3),
+                        height: 1.55,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (actions != null) ...[
+              const SizedBox(width: 12),
+              Wrap(spacing: 6, runSpacing: 6, children: actions!),
+            ],
+          ],
+        ),
       ),
     );
   }
