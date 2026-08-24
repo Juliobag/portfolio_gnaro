@@ -105,7 +105,7 @@ class _FormationFormState extends State<FormationForm> {
                         OutlinedButton(
                           onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: Theme.of(context).colorScheme.secondary.withOpacity(0.5)),
+                            side: BorderSide(color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.5)),
                           ),
                           child: const Text("ANNULER"),
                         ),

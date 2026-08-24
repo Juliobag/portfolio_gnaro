@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/portfolio_content.dart';
 import '../models/piece_theatre.dart';
 import '../models/cycle.dart';
@@ -833,6 +834,17 @@ class _VisionPreviewState extends State<_VisionPreview> {
                   ).withValues(alpha: _isHovered ? 0.9 : 0.42),
                 ),
               ),
+              if (widget.onEdit != null)
+                Positioned(
+                  top: -8,
+                  right: -8,
+                  child: IconButton(
+                    tooltip: 'Modifier la vision',
+                    onPressed: widget.onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                    color: const Color(0xFFF3D878),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1140,6 +1152,7 @@ class _AuthorInfoPage extends StatelessWidget {
                       mail: mail,
                       phone: phone,
                       facebook: facebook,
+                      onGenerateCv: () => showCvExportSheet(context, db),
                       onEdit: (field, label, value) => _editAuthorField(
                         context,
                         db,
@@ -1262,6 +1275,7 @@ class _AuthorDetailsPanel extends StatelessWidget {
   final String mail;
   final String phone;
   final String facebook;
+  final VoidCallback onGenerateCv;
   final void Function(String field, String label, String value) onEdit;
 
   const _AuthorDetailsPanel({
@@ -1273,6 +1287,7 @@ class _AuthorDetailsPanel extends StatelessWidget {
     required this.mail,
     required this.phone,
     required this.facebook,
+    required this.onGenerateCv,
     required this.onEdit,
   });
 
@@ -1328,11 +1343,18 @@ class _AuthorDetailsPanel extends StatelessWidget {
           _AuthorInfoRow(
             label: "Mail",
             value: mail,
+            onLaunch: () => _openLink(Uri(scheme: 'mailto', path: mail)),
+            launchIcon: Icons.email_outlined,
+            launchTooltip: 'Envoyer un e-mail',
             onEdit: isAdmin ? () => onEdit("authorMail", "Mail", mail) : null,
           ),
           _AuthorInfoRow(
             label: "Téléphone",
             value: phone,
+            onLaunch: () =>
+                _openLink(Uri(scheme: 'tel', path: phone.replaceAll(' ', ''))),
+            launchIcon: Icons.phone_outlined,
+            launchTooltip: 'Appeler ce numéro',
             onEdit: isAdmin
                 ? () => onEdit("authorPhone", "Téléphone", phone)
                 : null,
@@ -1340,13 +1362,39 @@ class _AuthorDetailsPanel extends StatelessWidget {
           _AuthorInfoRow(
             label: "Facebook",
             value: facebook,
+            onLaunch: () => _openLink(Uri.parse(facebook)),
+            launchIcon: Icons.open_in_new,
+            launchTooltip: 'Ouvrir le réseau social',
             onEdit: isAdmin
                 ? () => onEdit("authorFacebook", "Facebook", facebook)
                 : null,
           ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                backgroundColor: const Color(0xFFF3D878),
+                foregroundColor: const Color(0xFF07101D),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              onPressed: onGenerateCv,
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('GÉNÉRER LE CV'),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _openLink(Uri link) async {
+    await launchUrl(link, mode: LaunchMode.externalApplication);
   }
 }
 
@@ -1354,8 +1402,18 @@ class _AuthorInfoRow extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback? onEdit;
+  final Future<void> Function()? onLaunch;
+  final IconData? launchIcon;
+  final String? launchTooltip;
 
-  const _AuthorInfoRow({required this.label, required this.value, this.onEdit});
+  const _AuthorInfoRow({
+    required this.label,
+    required this.value,
+    this.onEdit,
+    this.onLaunch,
+    this.launchIcon,
+    this.launchTooltip,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1363,58 +1421,76 @@ class _AuthorInfoRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF07121F).withValues(alpha: 0.68),
-          border: Border.all(
-            color: const Color(0xFFD7B646).withValues(alpha: 0.18),
-          ),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label.toUpperCase(),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: const Color(0xFFD7B646),
-                      fontSize: 10,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SelectableText(
-                    value,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: const Color(0xFFE8EDF5),
-                      fontSize: 16,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
+      child: InkWell(
+        onTap: onLaunch == null ? null : () => onLaunch!(),
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF07121F).withValues(alpha: 0.68),
+            border: Border.all(
+              color: const Color(0xFFD7B646).withValues(alpha: 0.18),
             ),
-            if (onEdit != null) ...[
-              const SizedBox(width: 12),
-              IconButton(
-                onPressed: onEdit,
-                tooltip: "Modifier",
-                icon: const Icon(Icons.edit, size: 18),
-                style: IconButton.styleFrom(
-                  foregroundColor: const Color(0xFFD7B646),
-                  backgroundColor: const Color(
-                    0xFF06101D,
-                  ).withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label.toUpperCase(),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: const Color(0xFFD7B646),
+                        fontSize: 10,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      value,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: const Color(0xFFE8EDF5),
+                        fontSize: 16,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (onLaunch != null) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () => onLaunch!(),
+                  tooltip: launchTooltip,
+                  icon: Icon(launchIcon ?? Icons.open_in_new, size: 18),
+                  style: IconButton.styleFrom(
+                    foregroundColor: const Color(0xFFF3D878),
+                    backgroundColor: const Color(
+                      0xFF06101D,
+                    ).withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
+              if (onEdit != null) ...[
+                const SizedBox(width: 12),
+                IconButton(
+                  onPressed: onEdit,
+                  tooltip: "Modifier",
+                  icon: const Icon(Icons.edit, size: 18),
+                  style: IconButton.styleFrom(
+                    foregroundColor: const Color(0xFFD7B646),
+                    backgroundColor: const Color(
+                      0xFF06101D,
+                    ).withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import 'admin/cycle_form.dart';
 import 'admin/piece_form.dart';
 import 'admin/reorder_dialog.dart';
 import '../models/piece_theatre.dart';
+import '../services/cv_export_service.dart';
 
 class RepertoireView extends StatelessWidget {
   const RepertoireView({super.key});
@@ -28,10 +29,17 @@ class RepertoireView extends StatelessWidget {
           "RÉPERTOIRE",
           style: theme.textTheme.labelLarge?.copyWith(
             color: const Color(0xFFF3D878),
-            letterSpacing: 4,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2.4,
           ),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () => showCvExportSheet(context, db),
+            icon: const Icon(Icons.description_outlined, size: 17),
+            label: const Text('GÉNÉRER LE CV', style: TextStyle(fontSize: 10)),
+          ),
           if (isAdmin) ...[
             TextButton.icon(
               onPressed: () => _showReorderCycles(context, db),
@@ -57,7 +65,24 @@ class RepertoireView extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final cycles = snapshot.data ?? [];
+            final cycles = (snapshot.data ?? [])
+                .map(
+                  (cycle) => cycle.copyWith(
+                    pieces: cycle.pieces
+                        .where(
+                          (piece) =>
+                              piece.title.trim().isNotEmpty &&
+                              (piece.summary.trim().isNotEmpty ||
+                                  piece.extract.trim().isNotEmpty),
+                        )
+                        .toList(),
+                  ),
+                )
+                .where(
+                  (cycle) =>
+                      cycle.title.trim().isNotEmpty && cycle.pieces.isNotEmpty,
+                )
+                .toList();
 
             if (cycles.isEmpty) {
               return Center(
@@ -312,6 +337,166 @@ class RepertoireView extends StatelessWidget {
         itemBuilder: (piece) =>
             Text(piece.title, style: const TextStyle(color: Colors.white)),
         onSave: (newList) => db.updatePiecesOrder(cycle.id, newList),
+      ),
+    );
+  }
+}
+
+/// Ouvre le panneau d'export depuis le répertoire, la biographie ou la page auteur.
+void showCvExportSheet(BuildContext context, DatabaseService db) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF07101D),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => _CvExportSheet(db: db),
+  );
+}
+
+class _CvExportSheet extends StatefulWidget {
+  const _CvExportSheet({required this.db});
+
+  final DatabaseService db;
+
+  @override
+  State<_CvExportSheet> createState() => _CvExportSheetState();
+}
+
+class _CvExportSheetState extends State<_CvExportSheet> {
+  late final Future<CvData> _data = _loadData();
+  bool _isExporting = false;
+
+  Future<CvData> _loadData() async {
+    final profileDocument = await widget.db.getGlobalContent().first;
+    final experiences = await widget.db.getExperiences().first;
+    final formations = await widget.db.getFormations().first;
+    final awards = await widget.db.getAwards().first;
+    final cycles = await widget.db.getCycles().first;
+    final profile = profileDocument.data() as Map<String, dynamic>?;
+    return CvExportService.fallback(
+      profile: profile,
+      experiences: experiences,
+      formations: formations,
+      awards: awards,
+      cycles: cycles,
+    );
+  }
+
+  Future<void> _export(
+    CvData data,
+    Future<void> Function(CvData data) action,
+    String format,
+  ) async {
+    setState(() => _isExporting = true);
+    try {
+      await action(data);
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('CV exporté au format $format.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("L'export du CV a échoué.")),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: FutureBuilder<CvData>(
+          future: _data,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const SizedBox(
+                height: 180,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final data = snapshot.data!;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'GÉNÉRER LE CV',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: const Color(0xFFF3D878),
+                    letterSpacing: 2.2,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Un CV structuré avec profil, expériences, formations, distinctions et œuvres du répertoire.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: const Color(0xFFDDE6F3),
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(220, 50),
+                        backgroundColor: const Color(0xFFF3D878),
+                        foregroundColor: const Color(0xFF07101D),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      onPressed: _isExporting
+                          ? null
+                          : () =>
+                                _export(data, CvExportService.exportPdf, 'PDF'),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: const Text('TÉLÉCHARGER LE PDF'),
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(220, 50),
+                        backgroundColor: const Color(0xFF1E3A5F),
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFFF3D878)),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      onPressed: _isExporting
+                          ? null
+                          : () => _export(
+                              data,
+                              CvExportService.exportWord,
+                              'Word',
+                            ),
+                      icon: const Icon(Icons.article_outlined),
+                      label: const Text('TÉLÉCHARGER WORD'),
+                    ),
+                  ],
+                ),
+                if (_isExporting) ...[
+                  const SizedBox(height: 18),
+                  const LinearProgressIndicator(),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }

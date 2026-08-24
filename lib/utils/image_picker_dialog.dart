@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'image_helper.dart';
-import 'package:image_picker/image_picker.dart';
 
 class ImagePickerDialog extends StatelessWidget {
   const ImagePickerDialog({super.key});

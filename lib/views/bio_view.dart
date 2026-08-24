@@ -10,6 +10,7 @@ import 'admin/award_form.dart';
 import 'admin/experience_form.dart';
 import 'admin/formation_form.dart';
 import 'admin/reorder_dialog.dart';
+import 'repertoire_view.dart';
 
 class BioView extends StatelessWidget {
   const BioView({super.key});
@@ -28,9 +29,18 @@ class BioView extends StatelessWidget {
           "BIOGRAPHIE",
           style: theme.textTheme.labelLarge?.copyWith(
             color: const Color(0xFFF3D878),
-            letterSpacing: 4,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2.4,
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => showCvExportSheet(context, db),
+            icon: const Icon(Icons.description_outlined, size: 17),
+            label: const Text('GÉNÉRER LE CV', style: TextStyle(fontSize: 10)),
+          ),
+        ],
       ),
       body: ArtisticBackground(
         child: SafeArea(
@@ -66,165 +76,217 @@ class BioView extends StatelessWidget {
                               horizontal: 28,
                               vertical: 26,
                             ),
-                            child: Text(
-                              bio,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: const Color(0xFFE8EDF5),
-                                height: 1.75,
-                              ),
+                            child: Stack(
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    right: isAdmin ? 42 : 0,
+                                  ),
+                                  child: Text(
+                                    bio,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: const Color(0xFFE8EDF5),
+                                      height: 1.75,
+                                    ),
+                                  ),
+                                ),
+                                if (isAdmin)
+                                  Positioned(
+                                    top: -8,
+                                    right: -8,
+                                    child: IconButton(
+                                      tooltip: 'Modifier la biographie',
+                                      onPressed: () => _editGlobalField(
+                                        context,
+                                        db,
+                                        'biography',
+                                        bio,
+                                      ),
+                                      icon: const Icon(Icons.edit_outlined),
+                                      color: const Color(0xFFF3D878),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         );
                       },
                     ),
                     const SizedBox(height: 44),
-                    _buildSectionHeader(
-                      context,
-                      "Prix et Reconnaissances",
-                      isAdmin,
-                      () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const AwardForm()),
-                      ),
-                      onReorder: () => _showReorderAwards(context, db),
-                    ),
-                    const SizedBox(height: 16),
                     StreamBuilder<List<Award>>(
                       stream: db.getAwards(),
                       builder: (context, snapshot) {
-                        final awards = snapshot.data ?? [];
+                        final awards = (snapshot.data ?? [])
+                            .where(
+                              (award) =>
+                                  award.title.trim().isNotEmpty &&
+                                  (award.year.trim().isNotEmpty ||
+                                      award.description.trim().isNotEmpty),
+                            )
+                            .toList();
+                        if (awards.isEmpty) return const SizedBox.shrink();
                         return Column(
-                          children: awards
-                              .map(
-                                (award) => _InfoItem(
-                                  icon: Icons.workspace_premium_outlined,
-                                  title: "${award.title} (${award.year})",
-                                  description: award.description,
-                                  actions: isAdmin
-                                      ? _adminActions(
-                                          context,
-                                          edit: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  AwardForm(award: award),
-                                            ),
-                                          ),
-                                          delete: () => _confirmDelete(
-                                            context,
-                                            "ce prix",
-                                            () => db.deleteAward(award.id),
-                                          ),
-                                        )
-                                      : null,
+                          children: [
+                            _buildSectionHeader(
+                              context,
+                              "Prix et Reconnaissances",
+                              isAdmin,
+                              () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const AwardForm(),
                                 ),
-                              )
-                              .toList(),
+                              ),
+                              onReorder: () => _showReorderAwards(context, db),
+                            ),
+                            const SizedBox(height: 16),
+                            ...awards.map(
+                              (award) => _InfoItem(
+                                icon: Icons.workspace_premium_outlined,
+                                title: "${award.title} (${award.year})",
+                                description: award.description,
+                                actions: isAdmin
+                                    ? _adminActions(
+                                        context,
+                                        edit: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                AwardForm(award: award),
+                                          ),
+                                        ),
+                                        delete: () => _confirmDelete(
+                                          context,
+                                          "ce prix",
+                                          () => db.deleteAward(award.id),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
                         );
                       },
                     ),
                     const SizedBox(height: 38),
-                    _buildSectionHeader(
-                      context,
-                      "Experiences",
-                      isAdmin,
-                      () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ExperienceForm(),
-                        ),
-                      ),
-                      onReorder: () => _showReorderExperiences(context, db),
-                    ),
-                    const SizedBox(height: 16),
                     StreamBuilder<List<Experience>>(
                       stream: db.getExperiences(),
                       builder: (context, snapshot) {
-                        final experiences = snapshot.data ?? [];
+                        final experiences = (snapshot.data ?? [])
+                            .where(
+                              (experience) =>
+                                  experience.title.trim().isNotEmpty &&
+                                  (experience.organization.trim().isNotEmpty ||
+                                      experience.period.trim().isNotEmpty ||
+                                      experience.description.trim().isNotEmpty),
+                            )
+                            .toList();
+                        if (experiences.isEmpty) return const SizedBox.shrink();
                         return Column(
-                          children: experiences
-                              .map(
-                                (experience) => _InfoItem(
-                                  icon: Icons.theater_comedy_outlined,
-                                  title: experience.title,
-                                  subtitle:
-                                      "${experience.organization} - ${experience.period}",
-                                  description: experience.description,
-                                  actions: isAdmin
-                                      ? _adminActions(
-                                          context,
-                                          edit: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) => ExperienceForm(
-                                                experience: experience,
-                                              ),
-                                            ),
-                                          ),
-                                          delete: () => _confirmDelete(
-                                            context,
-                                            "cette experience",
-                                            () => db.deleteExperience(
-                                              experience.id,
-                                            ),
-                                          ),
-                                        )
-                                      : null,
+                          children: [
+                            _buildSectionHeader(
+                              context,
+                              "Experiences",
+                              isAdmin,
+                              () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ExperienceForm(),
                                 ),
-                              )
-                              .toList(),
+                              ),
+                              onReorder: () =>
+                                  _showReorderExperiences(context, db),
+                            ),
+                            const SizedBox(height: 16),
+                            ...experiences.map(
+                              (experience) => _InfoItem(
+                                icon: Icons.theater_comedy_outlined,
+                                title: experience.title,
+                                subtitle:
+                                    "${experience.organization} - ${experience.period}",
+                                description: experience.description,
+                                actions: isAdmin
+                                    ? _adminActions(
+                                        context,
+                                        edit: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ExperienceForm(
+                                              experience: experience,
+                                            ),
+                                          ),
+                                        ),
+                                        delete: () => _confirmDelete(
+                                          context,
+                                          "cette experience",
+                                          () => db.deleteExperience(
+                                            experience.id,
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
                         );
                       },
                     ),
                     const SizedBox(height: 38),
-                    _buildSectionHeader(
-                      context,
-                      "Formations",
-                      isAdmin,
-                      () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const FormationForm(),
-                        ),
-                      ),
-                      onReorder: () => _showReorderFormations(context, db),
-                    ),
-                    const SizedBox(height: 16),
                     StreamBuilder<List<Formation>>(
                       stream: db.getFormations(),
                       builder: (context, snapshot) {
-                        final formations = snapshot.data ?? [];
+                        final formations = (snapshot.data ?? [])
+                            .where(
+                              (formation) =>
+                                  formation.title.trim().isNotEmpty &&
+                                  (formation.date.trim().isNotEmpty ||
+                                      formation.trainer.trim().isNotEmpty),
+                            )
+                            .toList();
+                        if (formations.isEmpty) return const SizedBox.shrink();
                         return Column(
-                          children: formations
-                              .map(
-                                (formation) => _InfoItem(
-                                  icon: Icons.school_outlined,
-                                  title:
-                                      "${formation.date} - ${formation.title}",
-                                  subtitle: "Anime par ${formation.trainer}",
-                                  actions: isAdmin
-                                      ? _adminActions(
-                                          context,
-                                          edit: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) => FormationForm(
-                                                formation: formation,
-                                              ),
-                                            ),
-                                          ),
-                                          delete: () => _confirmDelete(
-                                            context,
-                                            "cette formation",
-                                            () => db.deleteFormation(
-                                              formation.id,
-                                            ),
-                                          ),
-                                        )
-                                      : null,
+                          children: [
+                            _buildSectionHeader(
+                              context,
+                              "Formations",
+                              isAdmin,
+                              () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const FormationForm(),
                                 ),
-                              )
-                              .toList(),
+                              ),
+                              onReorder: () =>
+                                  _showReorderFormations(context, db),
+                            ),
+                            const SizedBox(height: 16),
+                            ...formations.map(
+                              (formation) => _InfoItem(
+                                icon: Icons.school_outlined,
+                                title: "${formation.date} - ${formation.title}",
+                                subtitle: "Anime par ${formation.trainer}",
+                                actions: isAdmin
+                                    ? _adminActions(
+                                        context,
+                                        edit: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => FormationForm(
+                                              formation: formation,
+                                            ),
+                                          ),
+                                        ),
+                                        delete: () => _confirmDelete(
+                                          context,
+                                          "cette formation",
+                                          () =>
+                                              db.deleteFormation(formation.id),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ],
                         );
                       },
                     ),

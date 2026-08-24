@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   static const Color primaryColor = Color(0xFF0A192F); // Bleu marine profond
-  static const Color accentColor = Color(0xFFC5A028);  // Or élégant
+  static const Color accentColor = Color(0xFFC5A028); // Or élégant
   static const Color backgroundColor = Color(0xFFF8F9FA); // Fond clair raffiné
   static const Color textColor = Color(0xFF0A192F);
   static const Color secondaryTextColor = Color(0xFF546E7A);
@@ -17,13 +17,23 @@ class AppTheme {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final bool isDark = brightness == Brightness.dark;
-    
+
     // Couleurs raffinées
-    final Color currentPrimary = isDark ? const Color(0xFF020617) : primaryColor; // Slate 950
-    final Color currentBackground = isDark ? const Color(0xFF020617) : backgroundColor;
-    final Color currentSurface = isDark ? const Color(0xFF0F172A) : Colors.white; // Slate 900
-    final Color currentText = isDark ? const Color(0xFFF8FAFC) : textColor; // Slate 50
-    final Color currentSecondaryText = isDark ? const Color(0xFF94A3B8) : secondaryTextColor; // Slate 400
+    final Color currentPrimary = isDark
+        ? const Color(0xFF020617)
+        : primaryColor; // Slate 950
+    final Color currentBackground = isDark
+        ? const Color(0xFF020617)
+        : backgroundColor;
+    final Color currentSurface = isDark
+        ? const Color(0xFF0F172A)
+        : Colors.white; // Slate 900
+    final Color currentText = isDark
+        ? const Color(0xFFF8FAFC)
+        : textColor; // Slate 50
+    final Color currentSecondaryText = isDark
+        ? const Color(0xFF94A3B8)
+        : secondaryTextColor; // Slate 400
 
     return ThemeData(
       useMaterial3: true,
@@ -37,7 +47,7 @@ class AppTheme {
         onSurface: currentText,
       ),
       iconTheme: IconThemeData(
-        color: isDark ? accentColor.withOpacity(0.9) : primaryColor,
+        color: isDark ? accentColor.withValues(alpha: 0.9) : primaryColor,
       ),
       textTheme: TextTheme(
         displayLarge: TextStyle(
@@ -63,12 +73,9 @@ class AppTheme {
         bodyMedium: TextStyle(
           fontSize: 16,
           height: 1.6,
-          color: currentText.withOpacity(0.9),
+          color: currentText.withValues(alpha: 0.9),
         ),
-        bodySmall: TextStyle(
-          fontSize: 14,
-          color: currentSecondaryText,
-        ),
+        bodySmall: TextStyle(fontSize: 14, color: currentSecondaryText),
         labelLarge: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
@@ -97,6 +104,52 @@ class AppTheme {
           ),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: isDark ? const Color(0xFF111F33) : const Color(0xFFF8FAFC),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 18,
+        ),
+        labelStyle: TextStyle(
+          color: isDark ? const Color(0xFFC7D2E2) : secondaryTextColor,
+          fontWeight: FontWeight.w600,
+        ),
+        floatingLabelStyle: const TextStyle(
+          color: accentColor,
+          fontWeight: FontWeight.w700,
+        ),
+        hintStyle: TextStyle(
+          color: isDark
+              ? const Color(0xFF94A3B8)
+              : secondaryTextColor.withValues(alpha: 0.75),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isDark
+                ? const Color(0xFF62748D)
+                : primaryColor.withValues(alpha: 0.35),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: accentColor, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Colors.redAccent),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 2),
+        ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: accentColor,
+        selectionColor: accentColor.withValues(alpha: 0.32),
+        selectionHandleColor: accentColor,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: isDark ? accentColor : primaryColor,
@@ -113,7 +166,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(0),
-          side: BorderSide(color: accentColor.withOpacity(0.2)),
+          side: BorderSide(color: accentColor.withValues(alpha: 0.2)),
         ),
       ),
     );
